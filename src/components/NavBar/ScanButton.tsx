@@ -1,14 +1,7 @@
-import Check from "lucide-solid/icons/check";
-import RefreshCcw from "lucide-solid/icons/refresh-ccw";
-import X from "lucide-solid/icons/x";
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  For,
-  Show,
-  untrack,
-} from "solid-js";
+import Check from "@lucide/solid/icons/check";
+import RefreshCcw from "@lucide/solid/icons/refresh-ccw";
+import X from "@lucide/solid/icons/x";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { useNotifications } from "@/context/NotificationContext";
 import { useServerStatus } from "@/context/ServerStatusContext";
 import { Button } from "@/ui/button";
@@ -277,7 +270,8 @@ function ScanDetails(props: {
         <div class="text-muted-foreground flex items-center justify-between text-xs">
           <Show when={view().total !== undefined}>
             <span class="tabular-nums">
-              {view().done} / {view().total} files
+              {view().done} / {view().total}{" "}
+              {view().phaseIndex === ASSETS_SAVE_PHASE_IDX ? "assets" : "files"}
             </span>
           </Show>
           <Show when={view().failed > 0}>
@@ -318,10 +312,8 @@ function ScanDetails(props: {
   );
 }
 
-type ScanState = "idle" | "running" | "finished";
-
 export default function ScanButton() {
-  let [{ tasks, serverStatus }] = useServerStatus();
+  let [{ tasks, completedScan }, { discardScanResult }] = useServerStatus();
   let notificator = useNotifications();
 
   let [open, setOpen] = createSignal(false);
@@ -339,52 +331,21 @@ export default function ScanButton() {
     mutation.mutate({});
   };
 
-  let [state, setState] = createSignal<ScanState>("idle");
-  let [scanTaskRef, setScanTaskRef] =
-    createSignal<Schemas["Task_LibraryScanTask"]>();
-
-  createEffect(() => {
-    let live = tasks.library_scan_tasks.at(0);
-    if (
-      live &&
-      untrack(scanTaskRef) === undefined &&
-      untrack(state) === "idle"
-    ) {
-      setScanTaskRef(live);
-      setState("running");
-    }
-  });
-
-  serverStatus.addProgressHandler("libraryscan", (event) => {
-    if (event.progress_type === "start") {
-      setState("running");
-      setScanTaskRef(tasks.library_scan_tasks.at(0) ?? event.task);
-    }
-    // scan event is infallible
-    if (event.progress_type === "finish") {
-      setState("finished");
-    }
-  });
+  const scanTask = () => tasks.library_scan_tasks.at(0) ?? completedScan();
+  const isFinished = () => completedScan() !== undefined;
+  const overall = () =>
+    isFinished()
+      ? 1
+      : deriveScanView(scanTask()?.latest_progress ?? undefined).overall;
 
   let discard = () => {
-    setState("idle");
-    setScanTaskRef(undefined);
+    discardScanResult();
     setOpen(false);
-  };
-
-  let isFinished = () => state() === "finished";
-  let overall = () => {
-    let s = state();
-    if (s === "finished") return 1;
-    if (s === "running")
-      return deriveScanView(scanTaskRef()?.latest_progress ?? undefined)
-        .overall;
-    return 0;
   };
 
   return (
     <Show
-      when={scanTaskRef()}
+      when={scanTask()}
       fallback={
         <Tooltip>
           <TooltipTrigger
@@ -398,7 +359,7 @@ export default function ScanButton() {
         </Tooltip>
       }
     >
-      {(scanTask) => (
+      {(task) => (
         <DropdownMenu modal={false} open={open()} onOpenChange={setOpen}>
           <DropdownMenuTrigger
             as={Button}
@@ -408,7 +369,7 @@ export default function ScanButton() {
           >
             <ProgressRing
               progress={overall()}
-              indeterminate={state() === "running" && overall() <= 0}
+              indeterminate={!isFinished() && overall() <= 0}
             />
             <Show
               when={isFinished()}
@@ -436,9 +397,9 @@ export default function ScanButton() {
               </Show>
             </div>
             <ScanDetails
-              progress={scanTask().latest_progress!}
-              config={scanTask().kind.scan_config}
-              failed={scanTask().kind.failed_content}
+              progress={task().latest_progress ?? undefined}
+              config={task().kind.scan_config}
+              failed={task().kind.failed_content}
               finished={isFinished()}
             />
           </DropdownMenuContent>

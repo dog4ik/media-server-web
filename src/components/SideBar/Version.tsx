@@ -1,11 +1,7 @@
-import { ErrorBoundary, onCleanup, Show, Suspense } from "solid-js";
-import { useServerStatus } from "@/context/ServerStatusContext";
+import { Show } from "solid-js";
 import { queryApi } from "@/utils/queryApi";
 
 export default function Version() {
-  let [{ serverStatus }] = useServerStatus();
-  let wake = () => queryApi.invalidateQueries("get", "/api/version");
-  onCleanup(() => serverStatus.removeWaker(wake));
   let version = queryApi.useQuery("get", "/api/version", () => ({
     parseAs: "text",
   }));
@@ -17,11 +13,9 @@ export default function Version() {
        * @ts-ignore */}
       <span class="text-secondary text-xs">web ui {__CLIENT_VERSION__}</span>
       <span class="text-secondary text-xs">
-        <ErrorBoundary fallback={<p>Version is not available</p>}>
-          <Suspense fallback={<p>Fetching server version...</p>}>
-            <Show when={version.data}>{(data) => data()}</Show>
-          </Suspense>
-        </ErrorBoundary>
+        <Show when={version.isError} fallback={version.latest()}>
+          Version is not available
+        </Show>
       </span>
     </>
   );

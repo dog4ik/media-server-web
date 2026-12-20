@@ -1,5 +1,4 @@
-import { createSignal, onCleanup, onMount } from "solid-js";
-import { createStore } from "solid-js/store";
+import { createSignal, createStore, onCleanup, onSettled } from "solid-js";
 
 type InfiniteScroll = { data: unknown[]; cursor?: string | undefined | null };
 
@@ -32,8 +31,10 @@ export default function useInfiniteScroll<T extends InfiniteScroll>(
 
     fetchHistory(history.cursor ?? undefined).then((data) => {
       if (data?.data) {
-        setHistory("data", [...history.data, ...data.data]);
-        setHistory("cursor", data.cursor);
+        setHistory((draft) => {
+          draft.data.push(...data.data);
+          draft.cursor = data.cursor;
+        });
         if (data.data.length < TAKE) {
           setReachedEnd(true);
         }
@@ -48,12 +49,15 @@ export default function useInfiniteScroll<T extends InfiniteScroll>(
   };
 
   let observer = new IntersectionObserver(onObserve, options);
-  onMount(() => {
+  onSettled(() => {
     observer.observe(observeTarget());
+    return () => observer.disconnect();
   });
 
   function removeIdx(idx: number) {
-    setHistory("data", (items) => items.filter((_, i) => i !== idx));
+    setHistory((draft) => {
+      draft.data = draft.data.filter((_, i) => i !== idx);
+    });
   }
 
   return [

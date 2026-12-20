@@ -92,6 +92,12 @@ export const SETTINGS: Settings = {
     name: "provod_url",
     long_name: "Provod URL",
   },
+  direct_tpb_connection: {
+    description:
+      "Connect directly to The Pirate Bay API. Turn this off to use the Provod proxy. Changes take effect after a server restart.",
+    name: "direct_tpb_connection",
+    long_name: "Direct connection to The Pirate Bay",
+  },
   web_ui_path: {
     description:
       "Path to Web UI files, useful when Web UI located in a separate directory",

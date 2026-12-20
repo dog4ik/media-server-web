@@ -1,7 +1,7 @@
-import Delete from "lucide-solid/icons/delete";
-import Pause from "lucide-solid/icons/pause";
-import Play from "lucide-solid/icons/play";
-import Plus from "lucide-solid/icons/plus";
+import Delete from "@lucide/solid/icons/delete";
+import Pause from "@lucide/solid/icons/pause";
+import Play from "@lucide/solid/icons/play";
+import Plus from "@lucide/solid/icons/plus";
 import { type ParentProps, Show } from "solid-js";
 
 type IconProps = {

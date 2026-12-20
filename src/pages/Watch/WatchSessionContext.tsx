@@ -1,6 +1,10 @@
 import type Hls from "hls.js";
-import { createContext, type ParentProps, useContext } from "solid-js";
-import { createStore } from "solid-js/store";
+import {
+  createContext,
+  createStore,
+  type ParentProps,
+  useContext,
+} from "solid-js";
 import type { Schemas } from "@/utils/serverApi";
 import tracing from "@/utils/tracing";
 
@@ -50,8 +54,8 @@ type Props = {} & ParentProps;
 export default function WatchSessionProvider(props: Props) {
   let context = () => createWatchSessionContext();
   return (
-    <WatchSessionContext.Provider value={context()}>
+    <WatchSessionContext value={context()}>
       {props.children}
-    </WatchSessionContext.Provider>
+    </WatchSessionContext>
   );
 }

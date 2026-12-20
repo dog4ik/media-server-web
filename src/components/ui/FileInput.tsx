@@ -1,4 +1,4 @@
-import Pen from "lucide-solid/icons/pen";
+import Pen from "@lucide/solid/icons/pen";
 import { createSignal, Show } from "solid-js";
 import { Button } from "@/ui/button";
 import {

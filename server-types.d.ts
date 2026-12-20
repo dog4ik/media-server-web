@@ -944,7 +944,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Reset show metadata */
+        /** Reset show metadata by searching video filenames with the first configured show provider. */
         post: operations["reset_show_metadata"];
         delete?: never;
         options?: never;
@@ -1784,7 +1784,7 @@ export type components = {
         Actor: {
             character?: string | null;
             imdb_id?: string | null;
-            local?: null | components["schemas"]["LocalActorData"];
+            local?: components["schemas"]["LocalActorData"] | null;
             metadata_id: string;
             metadata_provider: components["schemas"]["MetadataProvider"];
             name: string;
@@ -1803,9 +1803,9 @@ export type components = {
         AppErrorKind: "internal_error" | "not_found" | "duplicate" | "bad_request" | "database_locked" | "unprocessable";
         /** @description Everything recognized in a single file name. */
         Attributes: {
-            codec?: null | components["schemas"]["CodecAttr"];
-            resolution?: null | components["schemas"]["ResolutionAttr"];
-            source?: null | components["schemas"]["SourceAttr"];
+            codec?: components["schemas"]["CodecAttr"] | null;
+            resolution?: components["schemas"]["ResolutionAttr"] | null;
+            source?: components["schemas"]["SourceAttr"] | null;
             tags: components["schemas"]["Tag"][];
         };
         AudioCodec: "aac" | "ac3" | "eac3" | "dts" | "flac" | "opus" | {
@@ -1828,13 +1828,13 @@ export type components = {
         /** @description Root directories for fs explorer */
         BrowseRootDirs: {
             disks: components["schemas"]["BrowseFile"][];
-            home?: null | components["schemas"]["BrowseFile"];
+            home?: components["schemas"]["BrowseFile"] | null;
             /** @description Configured movie directories */
             movie_dirs: components["schemas"]["BrowseFile"][];
             root: components["schemas"]["BrowseFile"];
             /** @description Configured show directories */
             show_dirs: components["schemas"]["BrowseFile"][];
-            videos?: null | components["schemas"]["BrowseFile"];
+            videos?: components["schemas"]["BrowseFile"] | null;
         };
         Capabilities: {
             chromaprint_enabled: boolean;
@@ -1951,6 +1951,18 @@ export type components = {
             env_value: string | null;
             /** @enum {string} */
             key: "provod_url";
+            require_restart: boolean;
+        } | {
+            /** @description Connect directly to the public The Pirate Bay API, bypassing the Provod proxy. */
+            cli_value: boolean;
+            /** @description Connect directly to the public The Pirate Bay API, bypassing the Provod proxy. */
+            config_value: boolean;
+            /** @description Connect directly to the public The Pirate Bay API, bypassing the Provod proxy. */
+            default_value: boolean;
+            /** @description Connect directly to the public The Pirate Bay API, bypassing the Provod proxy. */
+            env_value: boolean;
+            /** @enum {string} */
+            key: "direct_tpb_connection";
             require_restart: boolean;
         } | {
             /**
@@ -2187,7 +2199,7 @@ export type components = {
         };
         /** @description Any content base data */
         Content: {
-            locale_metadata?: null | components["schemas"]["LocaleMetadata"];
+            locale_metadata?: components["schemas"]["LocaleMetadata"] | null;
             plot?: string | null;
             poster?: string | null;
             release_date?: string | null;
@@ -2202,7 +2214,7 @@ export type components = {
             data: {
                 character?: string | null;
                 imdb_id?: string | null;
-                local?: null | components["schemas"]["LocalActorData"];
+                local?: components["schemas"]["LocalActorData"] | null;
                 metadata_id: string;
                 metadata_provider: components["schemas"]["MetadataProvider"];
                 name: string;
@@ -2225,14 +2237,14 @@ export type components = {
                 cast?: components["schemas"]["Actor"][] | null;
                 external_ids?: components["schemas"]["ExternalIdMetadata"][] | null;
                 genres?: components["schemas"]["Genre"][] | null;
-                local?: null | components["schemas"]["LocalMovieData"];
-                locale_metadata?: null | components["schemas"]["LocaleMetadata"];
+                local?: components["schemas"]["LocalMovieData"] | null;
+                locale_metadata?: components["schemas"]["LocaleMetadata"] | null;
                 plot?: string | null;
                 poster?: string | null;
                 provider: components["schemas"]["MetadataProvider"];
                 provider_id: string;
                 release_date?: string | null;
-                runtime?: null | components["schemas"]["MediaDuration"];
+                runtime?: components["schemas"]["MediaDuration"] | null;
                 title: string;
             }[];
         };
@@ -2244,8 +2256,8 @@ export type components = {
                 episodes_amount?: number | null;
                 external_ids?: components["schemas"]["ExternalIdMetadata"][] | null;
                 genres?: components["schemas"]["Genre"][] | null;
-                local?: null | components["schemas"]["LocalShowData"];
-                locale_metadata?: null | components["schemas"]["LocaleMetadata"];
+                local?: components["schemas"]["LocalShowData"] | null;
+                locale_metadata?: components["schemas"]["LocaleMetadata"] | null;
                 /** Format: date-time */
                 next_episode_air_date?: string | null;
                 plot?: string | null;
@@ -2380,14 +2392,14 @@ export type components = {
         };
         Episode: {
             cast?: components["schemas"]["Actor"][] | null;
-            local?: null | components["schemas"]["LocalEpisodeData"];
+            local?: components["schemas"]["LocalEpisodeData"] | null;
             number: number;
             plot?: string | null;
             poster?: string | null;
             provider: components["schemas"]["MetadataProvider"];
             provider_id: string;
             release_date?: string | null;
-            runtime?: null | components["schemas"]["MediaDuration"];
+            runtime?: components["schemas"]["MediaDuration"] | null;
             season_number: number;
             title: string;
         };
@@ -2400,7 +2412,7 @@ export type components = {
             plot?: string | null;
             poster?: string | null;
             release_date?: string | null;
-            runtime?: null | components["schemas"]["MediaDuration"];
+            runtime?: components["schemas"]["MediaDuration"] | null;
             season_number: number;
             title: string;
         };
@@ -2559,7 +2571,7 @@ export type components = {
         } | {
             /** @enum {string} */
             content_type: "show";
-            episodes?: null | components["schemas"]["EpisodesList"];
+            episodes?: components["schemas"]["EpisodesList"] | null;
         };
         ListItems: {
             local: {
@@ -2578,10 +2590,10 @@ export type components = {
             id: number;
         };
         LocalEpisodeData: {
-            history?: null | components["schemas"]["History"];
+            history?: components["schemas"]["History"] | null;
             /** Format: int64 */
             id: number;
-            intro?: null | components["schemas"]["Intro"];
+            intro?: components["schemas"]["Intro"] | null;
             lists: components["schemas"]["CompactList"][];
             /** Format: int64 */
             metadata_id: number;
@@ -2589,7 +2601,7 @@ export type components = {
             videos_count: number;
         };
         LocalMovieData: {
-            history?: null | components["schemas"]["History"];
+            history?: components["schemas"]["History"] | null;
             /** Format: int64 */
             id: number;
             lists: components["schemas"]["CompactList"][];
@@ -2663,7 +2675,7 @@ export type components = {
         MetadataProvider: "local" | "tmdb" | "tvdb" | "imdb";
         MetadataSearchResult: {
             content_type: components["schemas"]["ParentMediaType"];
-            locale_metadata?: null | components["schemas"]["LocaleMetadata"];
+            locale_metadata?: components["schemas"]["LocaleMetadata"] | null;
             metadata_id: string;
             metadata_provider: components["schemas"]["MetadataProvider"];
             plot?: string | null;
@@ -2675,14 +2687,14 @@ export type components = {
             cast?: components["schemas"]["Actor"][] | null;
             external_ids?: components["schemas"]["ExternalIdMetadata"][] | null;
             genres?: components["schemas"]["Genre"][] | null;
-            local?: null | components["schemas"]["LocalMovieData"];
-            locale_metadata?: null | components["schemas"]["LocaleMetadata"];
+            local?: components["schemas"]["LocalMovieData"] | null;
+            locale_metadata?: components["schemas"]["LocaleMetadata"] | null;
             plot?: string | null;
             poster?: string | null;
             provider: components["schemas"]["MetadataProvider"];
             provider_id: string;
             release_date?: string | null;
-            runtime?: null | components["schemas"]["MediaDuration"];
+            runtime?: components["schemas"]["MediaDuration"] | null;
             title: string;
         };
         MovieHistory: {
@@ -2701,13 +2713,13 @@ export type components = {
             cast?: components["schemas"]["PersonMetadata"][] | null;
             external_ids?: components["schemas"]["ExternalIdMetadata"][] | null;
             genres?: components["schemas"]["Genre"][] | null;
-            locale_metadata?: null | components["schemas"]["LocaleMetadata"];
+            locale_metadata?: components["schemas"]["LocaleMetadata"] | null;
             metadata_id: string;
             metadata_provider: components["schemas"]["MetadataProvider"];
             plot?: string | null;
             poster?: string | null;
             release_date?: string | null;
-            runtime?: null | components["schemas"]["MediaDuration"];
+            runtime?: components["schemas"]["MediaDuration"] | null;
             title: string;
         };
         Notification: components["schemas"]["TaskProgress"] & {
@@ -2769,7 +2781,7 @@ export type components = {
             metadata_provider: components["schemas"]["MetadataProvider"];
             name: string;
             person_poster?: string | null;
-            role?: null | components["schemas"]["RoleMetadata"];
+            role?: components["schemas"]["RoleMetadata"] | null;
         };
         /** @enum {string} */
         Priority: "disabled" | "low" | "medium" | "high";
@@ -2780,7 +2792,7 @@ export type components = {
         Progress: {
             changed_torrents: components["schemas"]["TorrentUpdate"][];
             session_events: components["schemas"]["SessionEvent"][];
-            session_update?: null | components["schemas"]["SessionUpdate"];
+            session_update?: components["schemas"]["SessionUpdate"] | null;
             tick_num: number;
         };
         ProgressChunk: {
@@ -3007,7 +3019,7 @@ export type components = {
         /** @description Season API data structure */
         Season: {
             episodes: components["schemas"]["Episode"][];
-            local?: null | components["schemas"]["LocalSeasonData"];
+            local?: components["schemas"]["LocalSeasonData"] | null;
             metadata_id: string;
             metadata_provider: components["schemas"]["MetadataProvider"];
             number: number;
@@ -3064,8 +3076,8 @@ export type components = {
             episodes_amount?: number | null;
             external_ids?: components["schemas"]["ExternalIdMetadata"][] | null;
             genres?: components["schemas"]["Genre"][] | null;
-            local?: null | components["schemas"]["LocalShowData"];
-            locale_metadata?: null | components["schemas"]["LocaleMetadata"];
+            local?: components["schemas"]["LocalShowData"] | null;
+            locale_metadata?: components["schemas"]["LocaleMetadata"] | null;
             /** Format: date-time */
             next_episode_air_date?: string | null;
             plot?: string | null;
@@ -3099,7 +3111,7 @@ export type components = {
             episodes_amount?: number | null;
             external_ids?: components["schemas"]["ExternalIdMetadata"][] | null;
             genres?: components["schemas"]["Genre"][] | null;
-            locale_metadata?: null | components["schemas"]["LocaleMetadata"];
+            locale_metadata?: components["schemas"]["LocaleMetadata"] | null;
             metadata_id: string;
             metadata_provider: components["schemas"]["MetadataProvider"];
             /** Format: date-time */
@@ -3113,7 +3125,7 @@ export type components = {
         };
         ShowSuggestion: {
             episode: components["schemas"]["Episode"];
-            history?: null | components["schemas"]["History"];
+            history?: components["schemas"]["History"] | null;
             /** Format: int64 */
             show_id: number;
         };
@@ -3124,11 +3136,11 @@ export type components = {
             variant_id?: string | null;
         };
         StartHlsStreamRequest: {
-            audio_codec?: null | components["schemas"]["AudioCodec"];
+            audio_codec?: components["schemas"]["AudioCodec"] | null;
             audio_track?: number | null;
             /** Format: uuid */
             variant_id?: string | null;
-            video_codec?: null | components["schemas"]["VideoCodec"];
+            video_codec?: components["schemas"]["VideoCodec"] | null;
             video_track?: number | null;
         };
         StartWatchSessionResponse: {
@@ -3244,7 +3256,7 @@ export type components = {
                 /** Format: int64 */
                 show_id: number;
             };
-            latest_progress?: null | components["schemas"]["IntroProgress"];
+            latest_progress?: components["schemas"]["IntroProgress"] | null;
         };
         Task_LibraryScanTask: {
             cancelable: boolean;
@@ -3257,7 +3269,7 @@ export type components = {
                 failed_content: components["schemas"]["FailedContent"][];
                 scan_config: components["schemas"]["ScanConfig"];
             };
-            latest_progress?: null | components["schemas"]["ProgressChunk"];
+            latest_progress?: components["schemas"]["ProgressChunk"] | null;
         };
         Task_PendingTorrent: {
             cancelable: boolean;
@@ -3270,7 +3282,7 @@ export type components = {
                 /** Format: int64 */
                 torrent_size: number;
             };
-            latest_progress?: null | components["schemas"]["CompactTorrentProgress"];
+            latest_progress?: components["schemas"]["CompactTorrentProgress"] | null;
         };
         Task_PreviewsJob: {
             cancelable: boolean;
@@ -3284,7 +3296,7 @@ export type components = {
                 /** Format: int64 */
                 video_id: number;
             };
-            latest_progress?: null | components["schemas"]["VideoProgress"];
+            latest_progress?: components["schemas"]["VideoProgress"] | null;
         };
         Task_TranscodeJob: {
             cancelable: boolean;
@@ -3301,7 +3313,7 @@ export type components = {
                 /** Format: int64 */
                 video_id: number;
             };
-            latest_progress?: null | components["schemas"]["VideoProgress"];
+            latest_progress?: components["schemas"]["VideoProgress"] | null;
         };
         Task_WatchTask: {
             cancelable: boolean;
@@ -3326,7 +3338,7 @@ export type components = {
                 /** Format: int64 */
                 video_id: number;
             };
-            latest_progress?: null | components["schemas"]["WatchProgress"];
+            latest_progress?: components["schemas"]["WatchProgress"] | null;
         };
         /** @description State snapshot of all the running tasks */
         TasksSnapshot: {
@@ -3338,7 +3350,7 @@ export type components = {
             watch_sessions: components["schemas"]["Task_WatchTask"][];
         };
         Torrent: components["schemas"]["TorrentMetadata"] & {
-            identifier?: null | components["schemas"]["PartialContentIdentifier"];
+            identifier?: components["schemas"]["PartialContentIdentifier"] | null;
         };
         TorrentContent: {
             /** @enum {string} */
@@ -3367,7 +3379,7 @@ export type components = {
         /** @enum {string} */
         TorrentIndexIdentifier: "tpb" | "nyaa" | "rutracker";
         TorrentInfo: {
-            content?: null | components["schemas"]["TorrentContent"];
+            content?: components["schemas"]["TorrentContent"] | null;
             name: string;
             other_files: components["schemas"]["ResolvedTorrentFile"][];
             /** Format: int32 */
@@ -3467,10 +3479,10 @@ export type components = {
             video_codec: components["schemas"]["VideoCodec"];
         };
         TranscodePayload: {
-            audio_codec?: null | components["schemas"]["AudioCodec"];
+            audio_codec?: components["schemas"]["AudioCodec"] | null;
             audio_track?: number | null;
-            resolution?: null | components["schemas"]["Resolution"];
-            video_codec?: null | components["schemas"]["VideoCodec"];
+            resolution?: components["schemas"]["Resolution"] | null;
+            video_codec?: components["schemas"]["VideoCodec"] | null;
         };
         UpdateHistoryPayload: {
             is_finished: boolean;
@@ -5385,8 +5397,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Id of the show that needs to be fixed */
-                id: string;
+                /** @description Id of the show to reset */
+                id: number;
             };
             cookie?: never;
         };
@@ -5401,6 +5413,24 @@ export interface operations {
             };
             /** @description Show is not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppError"];
+                };
+            };
+            /** @description A video changed during reset */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppError"];
+                };
+            };
+            /** @description A show title could not be matched or no show provider is configured */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5742,7 +5772,7 @@ export interface operations {
                             /** Format: int64 */
                             video_id: number;
                         };
-                        latest_progress?: null | components["schemas"]["VideoProgress"];
+                        latest_progress?: components["schemas"]["VideoProgress"] | null;
                     }[];
                 };
             };
@@ -5825,7 +5855,7 @@ export interface operations {
                             /** Format: int64 */
                             video_id: number;
                         };
-                        latest_progress?: null | components["schemas"]["VideoProgress"];
+                        latest_progress?: components["schemas"]["VideoProgress"] | null;
                     }[];
                 };
             };
@@ -6100,7 +6130,7 @@ export interface operations {
         parameters: {
             query: {
                 magnet_link: string;
-                hint?: null | components["schemas"]["DownloadContentHint"];
+                hint?: components["schemas"]["DownloadContentHint"] | null;
                 /** @description Content type */
                 content_type?: components["schemas"]["ParentMediaType"];
                 /** @description Metadata provider */

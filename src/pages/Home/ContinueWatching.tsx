@@ -1,5 +1,5 @@
 import { linkOptions } from "@tanstack/solid-router";
-import { For, Show, Suspense } from "solid-js";
+import { For, Loading, Show } from "solid-js";
 import { EpisodeCard } from "@/components/Cards/EpisodeCard";
 import { MovieCard } from "@/components/Cards/MovieCard";
 import { extendEpisode, extendMovie } from "@/utils/library";
@@ -18,17 +18,15 @@ export function ContinueWatchingSection() {
       </Show>
       <div class="space-y-4">
         <div class="-mx-2 flex gap-4 overflow-x-auto px-2 pb-2">
-          <Suspense>
+          <Loading>
             <For each={showHistory.data}>
               {(show) => {
-                let episode = extendEpisode(
-                  show.episode,
-                  show.show_id.toString(),
-                );
+                const episode = () =>
+                  extendEpisode(show.episode, show.show_id.toString());
                 return (
                   <div class="w-64 shrink-0 sm:w-80">
                     <EpisodeCard
-                      episode={episode}
+                      episode={episode()}
                       link={linkOptions({
                         to: "/shows/$id/$season/$episode",
                         params: {
@@ -46,10 +44,10 @@ export function ContinueWatchingSection() {
                 );
               }}
             </For>
-          </Suspense>
+          </Loading>
         </div>
         <div class="-mx-2 flex gap-4 overflow-x-auto px-2 pb-2">
-          <Suspense>
+          <Loading>
             <For each={movieHistory.data}>
               {(movie) => {
                 return (
@@ -71,7 +69,7 @@ export function ContinueWatchingSection() {
                 );
               }}
             </For>
-          </Suspense>
+          </Loading>
         </div>
       </div>
     </>

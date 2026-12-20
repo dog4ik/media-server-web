@@ -1,5 +1,6 @@
-import Trash from "lucide-solid/icons/trash";
-import { createSignal, type JSX, type ParentProps, Show } from "solid-js";
+import Trash from "@lucide/solid/icons/trash";
+import type { JSX } from "@solidjs/web";
+import { createSignal, type ParentProps, Show } from "solid-js";
 import { useNotificationsContext } from "@/context/NotificationContext";
 import { Button } from "@/ui/button";
 import { TextField, TextFieldInput, TextFieldLabel } from "@/ui/textfield";

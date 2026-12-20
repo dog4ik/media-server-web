@@ -3,11 +3,7 @@ import type { NotificationProps } from "@/components/Notification";
 import type { useRawNotifications } from "@/context/NotificationContext";
 import { throwResponseErrors } from "./errors";
 import { formatSE } from "./formats";
-import {
-  containerSupport,
-  isCompatible,
-  useCapabilityQuery,
-} from "./mediaCapabilities";
+import { containerSupport, isCompatible } from "./mediaCapabilities";
 import { fullUrl, type Schemas, server } from "./serverApi";
 
 export function defaultTrack<T extends { is_default: boolean }>(tracks: T[]) {
@@ -529,14 +525,6 @@ export class Video {
 
   isContainerSupported() {
     return containerSupport(this.details.container);
-  }
-
-  useVideoCompatibility() {
-    return useCapabilityQuery(
-      this.details.path,
-      this.defaultVideo(),
-      this.defaultAudio(),
-    );
   }
 
   videoCompatibility(config?: { audio_track?: number; video_track?: number }) {

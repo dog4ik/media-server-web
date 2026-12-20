@@ -1,4 +1,4 @@
-import Hash from "lucide-solid/icons/hash";
+import Hash from "@lucide/solid/icons/hash";
 import nameToHash from "../../utils/nameToHash";
 
 type Props = {

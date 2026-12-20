@@ -1,9 +1,8 @@
 import { getRouteApi } from "@tanstack/solid-router";
-import { createEffect, createMemo, For, on, type ParentProps } from "solid-js";
+import { createEffect, createMemo, For, type ParentProps } from "solid-js";
 
 type Props = {
   tabs: number[];
-  onChange: (idx: number) => void;
 };
 
 type ItemProps = {
@@ -18,6 +17,7 @@ function Item(props: ItemProps & ParentProps) {
       class={`flex h-16 flex-1 items-center justify-center gap-2 rounded-xl whitespace-nowrap @6xl:gap-4 ${
         props.isSelected ? "text-white" : "text-white/70"
       }`}
+      resetScroll={false}
       search={(prev) => ({ season: props.number, provider: prev.provider })}
     >
       {props.children}
@@ -30,21 +30,19 @@ function Item(props: ItemProps & ParentProps) {
 export function SeasonTabs(props: Props) {
   let route = getRouteApi("/page/shows/$id");
   let search = route.useSearch();
-  let season = createMemo(() => search().season || props.tabs.at(0) || 1);
+  let season = createMemo(() => search().season ?? props.tabs.at(0) ?? 1);
   let indicatorLeft = createMemo(
     () => (props.tabs.indexOf(season()) / props.tabs.length) * 100,
   );
 
   let indicator: HTMLDivElement | undefined;
-  createEffect(
-    on(indicatorLeft, (to, from) => {
-      if (from === undefined || from === to || !indicator) return;
-      indicator.animate(
-        { left: [`${from}%`, `${to}%`] },
-        { duration: 200, easing: "ease" },
-      );
-    }),
-  );
+  createEffect(indicatorLeft, (to, from) => {
+    if (from === undefined || from === to || !indicator) return;
+    indicator.animate(
+      { left: [`${from}%`, `${to}%`] },
+      { duration: 200, easing: "ease" },
+    );
+  });
 
   return (
     <div class="@container relative flex items-center">

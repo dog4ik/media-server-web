@@ -187,14 +187,16 @@ export function useListActions(opts: ListActionsOptions) {
   function toggleWatchlist() {
     let metadataId = opts.metadataId?.();
     if (inWatchlist() && metadataId !== undefined) {
-      removeFromWatchlist.mutate(
-        { params: { path: { metadata_id: metadataId } } },
-        { onSuccess: () => opts.onRemoved?.(watchlistName()) },
-      );
+      removeFromWatchlist
+        .mutate({ params: { path: { metadata_id: metadataId } } })
+        .then(
+          () => opts.onRemoved?.(watchlistName()),
+          () => {},
+        );
     } else {
-      addToWatchlist.mutate(
-        { body: opts.items() },
-        { onSuccess: () => opts.onAdded?.(watchlistName()) },
+      addToWatchlist.mutate({ body: opts.items() }).then(
+        () => opts.onAdded?.(watchlistName()),
+        () => {},
       );
     }
   }
@@ -202,14 +204,16 @@ export function useListActions(opts: ListActionsOptions) {
   function toggleSaved() {
     let metadataId = opts.metadataId?.();
     if (inSaved() && metadataId !== undefined) {
-      removeFromSaved.mutate(
-        { params: { path: { metadata_id: metadataId } } },
-        { onSuccess: () => opts.onRemoved?.(savedName()) },
-      );
+      removeFromSaved
+        .mutate({ params: { path: { metadata_id: metadataId } } })
+        .then(
+          () => opts.onRemoved?.(savedName()),
+          () => {},
+        );
     } else {
-      addToSaved.mutate(
-        { body: opts.items() },
-        { onSuccess: () => opts.onAdded?.(savedName()) },
+      addToSaved.mutate({ body: opts.items() }).then(
+        () => opts.onAdded?.(savedName()),
+        () => {},
       );
     }
   }
@@ -217,15 +221,19 @@ export function useListActions(opts: ListActionsOptions) {
   function toggleList(list: Schemas["List"]) {
     let metadataId = opts.metadataId?.();
     if (inList(list.id) && metadataId !== undefined) {
-      removeFromList.mutate(
-        { params: { path: { id: list.id, metadata_id: metadataId } } },
-        { onSuccess: () => opts.onRemoved?.(list.name) },
-      );
+      removeFromList
+        .mutate({ params: { path: { id: list.id, metadata_id: metadataId } } })
+        .then(
+          () => opts.onRemoved?.(list.name),
+          () => {},
+        );
     } else {
-      addToList.mutate(
-        { params: { path: { id: list.id } }, body: opts.items() },
-        { onSuccess: () => opts.onAdded?.(list.name) },
-      );
+      addToList
+        .mutate({ params: { path: { id: list.id } }, body: opts.items() })
+        .then(
+          () => opts.onAdded?.(list.name),
+          () => {},
+        );
     }
   }
 

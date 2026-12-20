@@ -1,12 +1,12 @@
+import Download from "@lucide/solid/icons/download";
 import { getRouteApi, linkOptions } from "@tanstack/solid-router";
-import Download from "lucide-solid/icons/download";
 import {
   createEffect,
   createSignal,
-  ErrorBoundary,
+  Errored,
+  Loading,
   Match,
   Show,
-  Suspense,
   Switch,
 } from "solid-js";
 import { ActorSection } from "@/components/Cast/ActorSection";
@@ -22,7 +22,7 @@ import {
 import { errorBoundaryFallback } from "@/components/Error";
 import DownloadTorrentModal from "@/components/modals/TorrentDownload";
 import Icon from "@/components/ui/Icon";
-import { setBackdrop } from "@/context/BackdropContext";
+import { useBackdropContext } from "@/context/BackdropContext";
 import { episodeListItems } from "@/lib/lists";
 import * as torrentQuery from "@/lib/torrentQuery";
 import { extendEpisode, extendShow, posterList, Video } from "@/utils/library";
@@ -50,7 +50,7 @@ export default function Episode() {
   let params = route.useParams();
   let search = route.useSearch();
   let [torrentModal, setTorrentModal] = createSignal(false);
-  let [selectedVideo, setSelectedVideo] = createSignal<VideoSelection>();
+  let [videoSelection, setSelectedVideo] = createSignal<VideoSelection>();
 
   let episode = queryApi.useQuery(
     "get",
@@ -90,17 +90,18 @@ export default function Episode() {
     }),
   );
 
+  const [, { changeBackdrop }] = useBackdropContext();
   createEffect(() => {
-    if (show.data) {
-      let localImage =
-        show.data.provider === "local"
-          ? fullUrl("/api/show/{id}/backdrop", {
-              path: { id: +show.data.provider_id },
-            })
-          : undefined;
-      setBackdrop([localImage, show.data.backdrop ?? undefined]);
-    }
-  });
+    const data = show.latest();
+    if (!data) return [];
+    const localImage =
+      data.provider === "local"
+        ? fullUrl("/api/show/{id}/backdrop", {
+            path: { id: +data.provider_id },
+          })
+        : undefined;
+    return [localImage, data.backdrop ?? undefined];
+  }, changeBackdrop);
 
   let videos = queryApi.useQuery(
     "get",
@@ -110,20 +111,31 @@ export default function Episode() {
         query: { id: episode.latest()?.local?.id!, content_type: "show" },
       },
     }),
-    () => ({
-      select: (videos) => videos.map((v) => new Video(v)),
-      enabled: episode.latest()?.local?.id !== undefined,
-    }),
+    () => {
+      const hasLocalEpisode = episode.latest()?.local?.id !== undefined;
+      return {
+        select: (videos) => videos.map((v) => new Video(v)),
+        enabled: hasLocalEpisode,
+        placeholderData: hasLocalEpisode ? undefined : [],
+      };
+    },
   );
 
-  createEffect(() => {
-    if (selectedVideo() === undefined) {
-      let video = videos.latest()?.at(0)!;
-      setSelectedVideo(video ? { video_id: video.details.id } : undefined);
-    }
-  });
-
-  let video = () => videos.latest()?.at(0);
+  const selectedVideo = () => {
+    const items = videos.latest();
+    const selected = videoSelection();
+    const video =
+      selected && items?.find((item) => item.details.id === selected.video_id);
+    if (video) return selected;
+    const first = items?.at(0);
+    return first ? { video_id: first.details.id } : undefined;
+  };
+  const video = () => {
+    const selected = selectedVideo();
+    return videos
+      .latest()
+      ?.find((item) => item.details.id === selected?.video_id);
+  };
 
   let watchUrl = () => {
     let selection = selectedVideo();
@@ -149,7 +161,7 @@ export default function Episode() {
   };
 
   return (
-    <ErrorBoundary fallback={errorBoundaryFallback("Failed to load episode")}>
+    <Errored fallback={errorBoundaryFallback("Failed to load episode")}>
       <Show when={show.latest()}>
         {(showData) => (
           <Show when={episode.latest()}>
@@ -283,13 +295,13 @@ export default function Episode() {
           )}
         </Match>
       </Switch>
-      <Suspense>
+      <Loading>
         <Show
           when={episode.data?.cast?.length ? episode.data?.cast : undefined}
         >
           {(cast) => <ActorSection actors={cast()} />}
         </Show>
-      </Suspense>
-    </ErrorBoundary>
+      </Loading>
+    </Errored>
   );
 }

@@ -1,5 +1,5 @@
+import X from "@lucide/solid/icons/x";
 import { Link, useNavigate } from "@tanstack/solid-router";
-import X from "lucide-solid/icons/x";
 import { createSignal, For, Match, Show, Switch } from "solid-js";
 import { Button } from "@/ui/button";
 import { Skeleton } from "@/ui/skeleton";
@@ -90,7 +90,7 @@ function SearchResultsSkeleton() {
 }
 
 export default function SearchBar() {
-  let [input, deferredInput, setInput] = useDebounce(500, "");
+  let [input, deferredInput, setInput] = useDebounce(500, () => "");
   let [open, setOpen] = createSignal(false);
   let navigator = useNavigate();
   let containerRef!: HTMLDivElement;

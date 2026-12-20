@@ -1,15 +1,15 @@
-import CirclePlus from "lucide-solid/icons/circle-plus";
-import Save from "lucide-solid/icons/save";
-import Trash2 from "lucide-solid/icons/trash-2";
+import CirclePlus from "@lucide/solid/icons/circle-plus";
+import Save from "@lucide/solid/icons/save";
+import Trash2 from "@lucide/solid/icons/trash";
 import {
   createEffect,
   createMemo,
   createSignal,
+  createStore,
   For,
   type ParentProps,
   Show,
 } from "solid-js";
-import { createStore, reconcile } from "solid-js/store";
 import { Button } from "@/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/ui/dialog";
 import { formatDuration, parseDuration } from "@/utils/formats";
@@ -55,7 +55,12 @@ function SecondsInput(props: SecondsInputProps) {
   );
 
   // Sync display when value changes externally (e.g. slider drag)
-  createEffect(() => setRawValue(formatDuration(props.value * 1000)));
+  createEffect(
+    () => formatDuration(props.value * 1000),
+    (value) => {
+      setRawValue(value);
+    },
+  );
 
   function onBlur() {
     let parsed = parseDuration(rawValue());
@@ -249,12 +254,14 @@ export function IntrosModal(props: Props) {
     return max;
   });
 
-  createEffect(() => {
-    if (!props.open) return;
-    setMasterIntro(undefined);
-    let episodes = props.episodes;
-    setData(
-      reconcile(
+  createEffect(
+    () => (props.open ? props.episodes : undefined),
+    (episodes) => {
+      if (!episodes) return;
+      let active = true;
+      setMasterIntro(undefined);
+
+      setData(() =>
         episodes.map((ep) => ({
           intro: ep.local?.intro ?? undefined,
           originalIntro: ep.local?.intro ?? undefined,
@@ -263,22 +270,30 @@ export function IntrosModal(props: Props) {
           loading: true,
           saving: false,
         })),
-      ),
-    );
-    episodes.forEach(async (ep, i) => {
-      let videos = await ep.fetchVideos();
-      let video = videos?.[0];
-      if (video) {
-        setData(i, {
-          videoId: video.details.id,
-          duration: video.details.duration / 1000,
-          loading: false,
-        });
-      } else {
-        setData(i, "loading", false);
-      }
-    });
-  });
+      );
+      episodes.forEach(async (ep, i) => {
+        let videos = await ep.fetchVideos();
+        if (!active) return;
+        let video = videos?.[0];
+        if (video) {
+          setData((draft) => {
+            Object.assign(draft[i], {
+              videoId: video.details.id,
+              duration: video.details.duration / 1000,
+              loading: false,
+            });
+          });
+        } else {
+          setData((draft) => {
+            draft[i].loading = false;
+          });
+        }
+      });
+      return () => {
+        active = false;
+      };
+    },
+  );
 
   function applyMaster(intro: Schemas["Intro"]) {
     setMasterIntro(intro);
@@ -288,7 +303,9 @@ export function IntrosModal(props: Props) {
         let maxSec = d.duration / STRIP_FACTOR;
         let clampedEnd = Math.min(intro.end_sec, maxSec);
         let clampedStart = Math.min(intro.start_sec, clampedEnd);
-        setData(i, "intro", { start_sec: clampedStart, end_sec: clampedEnd });
+        setData((draft) => {
+          draft[i].intro = { start_sec: clampedStart, end_sec: clampedEnd };
+        });
       }
     }
   }
@@ -296,7 +313,9 @@ export function IntrosModal(props: Props) {
   async function save(index: number) {
     let d = data[index];
     if (!d.intro || d.videoId === undefined) return;
-    setData(index, "saving", true);
+    setData((draft) => {
+      draft[index].saving = true;
+    });
     await server.PUT("/api/video/{id}/intro", {
       params: { path: { id: d.videoId } },
       body: {
@@ -304,20 +323,29 @@ export function IntrosModal(props: Props) {
         end: Math.floor(d.intro.end_sec),
       },
     });
-    setData(index, { saving: false, originalIntro: { ...d.intro } });
+    setData((draft) => {
+      Object.assign(draft[index], {
+        saving: false,
+        originalIntro: { ...d.intro },
+      });
+    });
   }
 
   async function remove(index: number) {
     let d = data[index];
     if (d.videoId === undefined) return;
-    setData(index, "saving", true);
+    setData((draft) => {
+      draft[index].saving = true;
+    });
     await server.DELETE("/api/video/{id}/intro", {
       params: { path: { id: d.videoId } },
     });
-    setData(index, {
-      saving: false,
-      intro: undefined,
-      originalIntro: undefined,
+    setData((draft) => {
+      Object.assign(draft[index], {
+        saving: false,
+        intro: undefined,
+        originalIntro: undefined,
+      });
     });
   }
 
@@ -400,9 +428,15 @@ export function IntrosModal(props: Props) {
                   <IntroRow
                     episode={episode}
                     data={d()}
-                    onChange={(intro) => setData(i(), "intro", intro)}
+                    onChange={(intro) =>
+                      setData((draft) => {
+                        draft[i()].intro = intro;
+                      })
+                    }
                     onReset={() =>
-                      setData(i(), "intro", data[i()].originalIntro)
+                      setData((draft) => {
+                        draft[i()].intro = data[i()].originalIntro;
+                      })
                     }
                     onSave={() => save(i())}
                     onDelete={() => remove(i())}

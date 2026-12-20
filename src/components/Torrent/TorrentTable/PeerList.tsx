@@ -1,15 +1,21 @@
+import { createMemo, createSignal, For, Show } from "solid-js";
 import {
   type ColumnDef,
   type ColumnFiltersState,
-  createSolidTable,
+  type ColumnVisibilityState,
+  columnFilteringFeature,
+  columnVisibilityFeature,
+  createFilteredRowModel,
+  createSortedRowModel,
+  createTable,
+  filterFns,
   flexRender,
-  getCoreRowModel,
-  getFilteredRowModel,
-  getSortedRowModel,
+  rowSelectionFeature,
+  rowSortingFeature,
   type SortingState,
-  type VisibilityState,
-} from "@tanstack/solid-table";
-import { createMemo, createSignal, For, Show } from "solid-js";
+  sortFns,
+  tableFeatures,
+} from "@/lib/solidTable";
 import { Badge } from "@/ui/badge";
 import {
   Table,
@@ -25,6 +31,17 @@ import { PersistentTableState } from "@/utils/persistent_table_state";
 import type { Schemas } from "@/utils/serverApi";
 import { TableColumnHeader } from "./ColumnHeader";
 import { PaginationFooter } from "./TableFooter";
+
+const peerFeatures = tableFeatures({
+  columnVisibilityFeature,
+  rowSortingFeature,
+  rowSelectionFeature,
+  columnFilteringFeature,
+  sortFns,
+  filterFns,
+  sortedRowModel: createSortedRowModel(),
+  filteredRowModel: createFilteredRowModel(),
+});
 
 type Props = {
   peers: Schemas["StatePeer"][];
@@ -61,7 +78,7 @@ function Status(props: { status: Schemas["Status"] }) {
   );
 }
 
-const COLUMNS: ColumnDef<Schemas["StatePeer"]>[] = [
+const COLUMNS: ColumnDef<typeof peerFeatures, Schemas["StatePeer"]>[] = [
   {
     accessorKey: "addr",
     header: (props) => (
@@ -178,15 +195,17 @@ export function PeerList(props: Props) {
   let persistentTableState = new PersistentTableState("peers");
   const data = createMemo(() => props.peers);
   const [rowSelection, setRowSelection] = createSignal({});
-  const [columnVisibility, setColumnVisibility] = createSignal<VisibilityState>(
-    persistentTableState.loadVisibilityState() ?? {},
-  );
+  const [columnVisibility, setColumnVisibility] =
+    createSignal<ColumnVisibilityState>(
+      persistentTableState.loadVisibilityState() ?? {},
+    );
   const [columnFilters, setColumnFilters] = createSignal<ColumnFiltersState>(
     [],
   );
   const [sorting, setSorting] = createSignal<SortingState>([]);
 
-  const table = createSolidTable({
+  const table = createTable({
+    features: peerFeatures,
     get data() {
       return data();
     },
@@ -212,12 +231,11 @@ export function PeerList(props: Props) {
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,
     onColumnVisibilityChange: (update) => {
-      setColumnVisibility(update);
-      persistentTableState.saveVisibilityState(columnVisibility());
+      const next =
+        typeof update === "function" ? update(columnVisibility()) : update;
+      setColumnVisibility(next);
+      persistentTableState.saveVisibilityState(next);
     },
-    getCoreRowModel: getCoreRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
-    getSortedRowModel: getSortedRowModel(),
   });
 
   return (
@@ -268,7 +286,7 @@ export function PeerList(props: Props) {
               when={table.getRowModel().rows?.length}
               fallback={
                 <TableRow>
-                  <TableCell colSpan={COLUMNS.length} class="h-24 text-center">
+                  <TableCell colspan={COLUMNS.length} class="h-24 text-center">
                     No peers
                   </TableCell>
                 </TableRow>

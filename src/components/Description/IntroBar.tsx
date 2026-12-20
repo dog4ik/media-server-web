@@ -10,40 +10,40 @@ type Props = {
 };
 
 export function IntroBar(props: Props) {
-  let strippedDuration = props.totalDuration / STRIP_FACTOR;
-  let startPercent = props.intro.start_sec / strippedDuration;
-  let endPercent = props.intro.end_sec / strippedDuration;
-  let duration = props.intro.end_sec - props.intro.start_sec;
-  let durationPercent = duration / strippedDuration;
+  let strippedDuration = () => props.totalDuration / STRIP_FACTOR;
+  let startPercent = () => props.intro.start_sec / strippedDuration();
+  let endPercent = () => props.intro.end_sec / strippedDuration();
+  let duration = () => props.intro.end_sec - props.intro.start_sec;
+  let durationPercent = () => duration() / strippedDuration();
 
   return (
     <div class="relative mx-10 h-1 w-full rounded-full bg-white/10">
       <div
         class="bg-primary absolute h-full rounded-full"
         style={{
-          left: `${startPercent * 100}%`,
-          width: `${durationPercent * 100}%`,
+          left: `${startPercent() * 100}%`,
+          width: `${durationPercent() * 100}%`,
         }}
       />
       <span
-        style={{ left: `${startPercent * 100}%` }}
+        style={{ left: `${startPercent() * 100}%` }}
         class="absolute bottom-0 -translate-x-1/2 translate-y-full text-sm"
       >
         {formatDuration(props.intro.start_sec * 1000)}
       </span>
       <span
-        style={{ left: `${endPercent * 100}%` }}
+        style={{ left: `${endPercent() * 100}%` }}
         class="absolute bottom-0 -translate-x-1/2 translate-y-full text-sm"
       >
         {formatDuration(props.intro.end_sec * 1000)}
       </span>
       <span
         style={{
-          left: `${(endPercent - (endPercent - startPercent) / 2) * 100}%`,
+          left: `${(endPercent() - (endPercent() - startPercent()) / 2) * 100}%`,
         }}
         class="absolute top-0 -translate-x-1/2 -translate-y-full text-sm"
       >
-        {duration} s
+        {duration()} s
       </span>
     </div>
   );
@@ -92,7 +92,7 @@ function IntroPointer(props: PointerProps) {
   return (
     <div
       role="slider"
-      tabIndex={0}
+      tabindex={0}
       aria-label={props.label}
       aria-valuemin={0}
       aria-valuemax={1}
@@ -123,14 +123,14 @@ function IntroPointer(props: PointerProps) {
 
 export function DynamicIntro(props: DynamicIntroProps) {
   let timelineRef!: HTMLDivElement;
-  let strippedDuration = props.totalDuration / STRIP_FACTOR;
-  let startPercent = () => props.start / strippedDuration;
-  let endPercent = () => props.end / strippedDuration;
+  let strippedDuration = () => props.totalDuration / STRIP_FACTOR;
+  let startPercent = () => props.start / strippedDuration();
+  let endPercent = () => props.end / strippedDuration();
 
   let changeStartPosition = (newPercent: number) => {
     let clamped = Math.min(newPercent, endPercent());
     props.onChange({
-      start_sec: clamped * strippedDuration,
+      start_sec: clamped * strippedDuration(),
       end_sec: props.end,
     });
   };
@@ -139,7 +139,7 @@ export function DynamicIntro(props: DynamicIntroProps) {
     let clamped = Math.max(newPercent, startPercent());
     props.onChange({
       start_sec: props.start,
-      end_sec: clamped * strippedDuration,
+      end_sec: clamped * strippedDuration(),
     });
   };
 
@@ -151,7 +151,7 @@ export function DynamicIntro(props: DynamicIntroProps) {
             {formatDuration(0)}
           </span>
           <span class="text-muted-foreground absolute top-1/2 -right-8 -translate-y-1/2 text-xs">
-            {formatDuration(strippedDuration * 1000)}
+            {formatDuration(strippedDuration() * 1000)}
           </span>
         </>
       )}

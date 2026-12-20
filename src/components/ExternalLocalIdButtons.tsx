@@ -1,7 +1,6 @@
 import { Link, linkOptions } from "@tanstack/solid-router";
 import { For, Show } from "solid-js";
 import { buttonVariants } from "@/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/tooltip";
 import type { Schemas } from "@/utils/serverApi";
 import ProviderLogo from "./ProviderLogo";
 
@@ -44,21 +43,14 @@ export function ExternalLocalIdButtons(props: Props) {
             id.provider === "tvdb"
           }
         >
-          <Tooltip>
-            <TooltipTrigger
-              as={Link}
-              class={
-                buttonVariants({ variant: "secondary", size: "icon-lg" }) +
-                " p-1"
-              }
-              {...(navigationUrl(id.provider, id.id) as object)}
-            >
-              <ProviderLogo provider={id.provider} />
-            </TooltipTrigger>
-            <TooltipContent>
-              <p>{PROVIDER_LABELS[id.provider] ?? id.provider}</p>
-            </TooltipContent>
-          </Tooltip>
+          <Link
+            class={`${buttonVariants({ variant: "secondary", size: "icon-lg" })} p-1`}
+            aria-label={PROVIDER_LABELS[id.provider] ?? id.provider}
+            title={PROVIDER_LABELS[id.provider] ?? id.provider}
+            {...navigationUrl(id.provider, id.id)}
+          >
+            <ProviderLogo provider={id.provider} />
+          </Link>
         </Show>
       )}
     </For>

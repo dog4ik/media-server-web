@@ -1,15 +1,8 @@
+import Palette from "@lucide/solid/icons/palette";
+import Search from "@lucide/solid/icons/search";
+import X from "@lucide/solid/icons/x";
 import { cx } from "cva";
-import Palette from "lucide-solid/icons/palette";
-import Search from "lucide-solid/icons/search";
-import X from "lucide-solid/icons/x";
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  For,
-  on,
-  Show,
-} from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import {
   applyTheme,
   loadCustomThemes,
@@ -316,12 +309,10 @@ export function ColorSettingsPage() {
   );
   const [customName, setCustomName] = createSignal("my theme");
 
-  createEffect(
-    on(activeTheme, (theme) => {
-      applyTheme(theme.vars);
-      saveTheme(theme);
-    }),
-  );
+  createEffect(activeTheme, (theme) => {
+    applyTheme(theme.vars);
+    saveTheme(theme);
+  });
 
   function selectTheme(theme: Theme) {
     setActiveTheme(theme);

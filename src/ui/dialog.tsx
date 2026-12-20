@@ -1,6 +1,6 @@
 import { Dialog as DialogPrimitive } from "@kobalte/core/dialog";
-import type { ComponentProps, ValidComponent } from "solid-js";
-import { mergeProps, Show, splitProps } from "solid-js";
+import type { ComponentProps, ValidComponent } from "@solidjs/web";
+import { merge, omit, Show } from "solid-js";
 
 import { cn } from "@/lib/cn";
 
@@ -38,17 +38,14 @@ export type DialogContentProps<T extends ValidComponent = "div"> =
 export const DialogContent = <T extends ValidComponent = "div">(
   props: DialogContentProps<T>,
 ) => {
-  const merge = mergeProps(
+  const mergedProps = merge(
     {
       showCloseButton: true,
     } as DialogContentProps,
     props,
   );
-  const [local, rest] = splitProps(merge, [
-    "class",
-    "children",
-    "showCloseButton",
-  ]);
+  const local = mergedProps;
+  const rest = omit(mergedProps, "class", "children", "showCloseButton");
 
   return (
     <>
@@ -98,7 +95,7 @@ export const DialogContent = <T extends ValidComponent = "div">(
 export type DialogHeaderProps = ComponentProps<"div">;
 
 export const DialogHeader = (props: DialogHeaderProps) => {
-  const [, rest] = splitProps(props, ["class"]);
+  const rest = omit(props, "class");
 
   return (
     <div
@@ -112,7 +109,7 @@ export const DialogHeader = (props: DialogHeaderProps) => {
 export type DialogFooterProps = ComponentProps<"div">;
 
 export const DialogFooter = (props: DialogFooterProps) => {
-  const [, rest] = splitProps(props, ["class"]);
+  const rest = omit(props, "class");
 
   return (
     <div
@@ -133,7 +130,7 @@ export type DialogTitleProps<T extends ValidComponent = "h2"> = ComponentProps<
 export const DialogTitle = <T extends ValidComponent = "h2">(
   props: DialogTitleProps<T>,
 ) => {
-  const [, rest] = splitProps(props as DialogTitleProps, ["class"]);
+  const rest = omit(props as DialogTitleProps, "class");
 
   return (
     <DialogPrimitive.Title
@@ -150,7 +147,7 @@ export type DialogDescriptionProps<T extends ValidComponent = "p"> =
 export const DialogDescription = <T extends ValidComponent = "p">(
   props: DialogDescriptionProps<T>,
 ) => {
-  const [, rest] = splitProps(props as DialogDescriptionProps, ["class"]);
+  const rest = omit(props as DialogDescriptionProps, "class");
 
   return (
     <DialogPrimitive.Description

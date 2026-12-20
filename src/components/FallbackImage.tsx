@@ -1,13 +1,6 @@
 import clsx from "clsx";
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  onCleanup,
-  Show,
-} from "solid-js";
+import { createEffect, createMemo, createSignal, Show } from "solid-js";
 import { Skeleton } from "@/ui/skeleton";
-import tracing from "@/utils/tracing";
 
 type Props = {
   srcList: (string | undefined)[];
@@ -27,59 +20,36 @@ export default function FallbackImage(props: Props) {
   let sources = createMemo<string[]>(
     () => [...props.srcList, PLACEHOLDER_IMAGE].filter(Boolean) as string[],
   );
-  let cachedImage = props.srcList.find(
-    (src) => src !== undefined && GlobalImageCache.has(src),
-  );
-  const [currentImage, setCurrentImage] = createSignal<string | undefined>(
-    cachedImage,
-  );
-  const [loading, setLoading] = createSignal(cachedImage === undefined);
-  let active = true;
-  tracing.debug({ images: props.srcList }, "Mounted fallback image");
-
-  function tryLoadImage(url: string) {
-    return new Promise((res, rej) => {
-      tracing.trace({ url, sources: sources() }, "Loading image");
-      const img = new Image();
-      img.onload = () => {
-        setCurrentImage(url);
-        GlobalImageCache.add(url);
-        setLoading(false);
-        res(undefined);
-      };
-      img.onerror = () => {
+  const [currentImage, setCurrentImage] = createSignal<string>();
+  const [loading, setLoading] = createSignal(true);
+  createEffect(sources, (urls) => {
+    let active = true;
+    const cached = urls.find((url) => GlobalImageCache.has(url));
+    setCurrentImage(cached);
+    setLoading(!cached);
+    async function load() {
+      for (const url of urls) {
+        if (url === cached) return;
+        const image = new Image();
+        const loaded = await new Promise<boolean>((resolve) => {
+          image.onload = () => resolve(true);
+          image.onerror = () => resolve(false);
+          image.src = url;
+        });
         if (!active) return;
-        rej(undefined);
-      };
-      img.src = url;
-      if (img.complete && img.naturalWidth !== 0) {
-        setCurrentImage(url);
-        setLoading(false);
-        res(undefined);
-      }
-    });
-  }
-
-  async function loadImages() {
-    for (let source of sources()) {
-      try {
-        if (active) {
-          await tryLoadImage(source);
-          return true;
+        if (loaded) {
+          GlobalImageCache.add(url);
+          setCurrentImage(url);
+          setLoading(false);
+          return;
         }
-      } catch {
-        tracing.warn({ source }, "Failed to load image");
       }
+      setLoading(false);
     }
-    return false;
-  }
-
-  createEffect(() => {
-    active = true;
-    loadImages();
-  });
-  onCleanup(() => {
-    active = false;
+    void load();
+    return () => {
+      active = false;
+    };
   });
 
   let sizeStyle = () =>

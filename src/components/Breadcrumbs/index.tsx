@@ -1,6 +1,5 @@
 import { Link, type LinkOptions, useRouterState } from "@tanstack/solid-router";
 import { type Component, For, Show } from "solid-js";
-import { Dynamic } from "solid-js/web";
 import {
   BreadcrumbList,
   Breadcrumbs,
@@ -22,10 +21,11 @@ export type Crumb = {
 function CrumbLabel(props: { label: string | Component }) {
   return (
     <Show
-      when={typeof props.label !== "string"}
-      fallback={props.label as string}
+      when={typeof props.label === "function" && props.label}
+      keyed
+      fallback={typeof props.label === "string" && props.label}
     >
-      <Dynamic component={props.label as Component} />
+      {(Label) => <Label />}
     </Show>
   );
 }
@@ -85,7 +85,7 @@ export function MovieTitleCrumb(props: { id: string; provider: Provider }) {
     }),
     () => ({ throwOnError: false, select: extendMovie }),
   );
-  return <>{movie.data?.title ?? "Movie"}</>;
+  return <>{movie.latest()?.title ?? "Movie"}</>;
 }
 
 export function ShowTitleCrumb(props: { id: string; provider: Provider }) {
@@ -97,7 +97,7 @@ export function ShowTitleCrumb(props: { id: string; provider: Provider }) {
     }),
     () => ({ throwOnError: false, select: extendShow }),
   );
-  return <>{show.data?.title ?? "Show"}</>;
+  return <>{show.latest()?.title ?? "Show"}</>;
 }
 
 export function ListTitleCrumb(props: { id: number }) {

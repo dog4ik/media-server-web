@@ -23,7 +23,7 @@ import type {
   FetchResponse,
   MaybeOptionalInit,
 } from "openapi-fetch";
-import type { Accessor } from "solid-js";
+import { type Accessor, latest } from "solid-js";
 import { queryClient } from "./queryApi";
 
 // `openapi-typescript-helpers` is a transitive dependency of `openapi-fetch` and is
@@ -198,7 +198,7 @@ export type UseInfiniteQueryMethod<
   queryClient?: QueryClient,
 ) => UseInfiniteQueryResult<
   InferSelectReturnType<InfiniteData<Response["data"]>, Options["select"]>,
-  Response["error"]
+  Response["error"] | null
 >;
 
 export type UseMutationMethod<
@@ -350,7 +350,7 @@ export default function createClient<
 
       Object.defineProperty(query, "latest", {
         value() {
-          return query.isSuccess ? query.data : undefined;
+          return query.isSuccess ? latest(() => query.data) : undefined;
         },
       });
 

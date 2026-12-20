@@ -1,16 +1,17 @@
+import Subtitles from "@lucide/solid/icons/captions";
+import ChevronDown from "@lucide/solid/icons/chevron-down";
+import ChevronRight from "@lucide/solid/icons/chevron-right";
+import Plus from "@lucide/solid/icons/plus";
+import Trash2 from "@lucide/solid/icons/trash";
+import VideoIcon from "@lucide/solid/icons/video";
+import type { ComponentProps } from "@solidjs/web";
 import clsx from "clsx";
-import ChevronDown from "lucide-solid/icons/chevron-down";
-import ChevronRight from "lucide-solid/icons/chevron-right";
-import Plus from "lucide-solid/icons/plus";
-import Subtitles from "lucide-solid/icons/subtitles";
-import Trash2 from "lucide-solid/icons/trash-2";
-import VideoIcon from "lucide-solid/icons/video";
 import {
-  type ComponentProps,
   createMemo,
   createSignal,
   For,
   type ParentProps,
+  Repeat,
   Show,
 } from "solid-js";
 import { useNotificationsContext } from "@/context/NotificationContext";
@@ -49,11 +50,11 @@ type CompatibilityBadgeProps = {
   ComponentProps<typeof Badge>;
 
 function CompatibilityBadge(props: CompatibilityBadgeProps) {
-  let compatibility = useCapabilityQuery(
-    props.videoPath,
-    props.video,
-    props.audio,
-  );
+  let compatibility = useCapabilityQuery(() => ({
+    path: props.videoPath,
+    video: props.video,
+    audio: props.audio,
+  }));
   let data = createMemo(() =>
     compatibility.isSuccess ? compatibility.data : undefined,
   );
@@ -504,9 +505,9 @@ export function ListItemSkeleton() {
               <Skeleton class="h-4 w-5/6" />
               <Skeleton class="h-4 w-1/6" />
               <div class="text-muted-foreground flex flex-wrap gap-2 text-sm">
-                {[...Array(5)].map(() => (
-                  <Skeleton class="h-4 w-14" />
-                ))}
+                <Repeat count={5}>
+                  {(_) => <Skeleton class="h-4 w-14" />}
+                </Repeat>
               </div>
             </div>
           </div>

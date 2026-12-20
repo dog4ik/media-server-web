@@ -1,11 +1,11 @@
-import { useQuery } from "@tanstack/solid-query";
+import { skipToken, useQuery } from "@tanstack/solid-query";
 import {
   createContext,
   createMemo,
+  createSignal,
   type ParentProps,
   useContext,
 } from "solid-js";
-import { createStore, unwrap } from "solid-js/store";
 import type { MediaSessionState } from "@/lib/mediaSession";
 import { throwResponseErrors } from "@/utils/errors";
 import { type Schemas, server } from "@/utils/serverApi";
@@ -60,87 +60,72 @@ export function isBrowserAudioTracksSupported() {
   return "audioTracks" in HTMLVideoElement.prototype;
 }
 
-function subtitleQueryKey(
-  sub: SelectedSubtitleTrack | undefined,
-  subtitleTracks: Schemas["DetailedSubtitleTrack"][],
-) {
-  if (!sub) return ["subtitles", null];
-  if (sub.origin === "external") return ["subtitles", "external", sub.id];
-  if (sub.origin === "imported") {
-    return ["subtitles", "imported", sub.text.length, sub.text.slice(0, 200)];
-  }
-  const rawTrack = unwrap(
-    sub as Extract<SelectedSubtitleTrack, { origin: "container" }>,
-  ).track;
-  const idx = subtitleTracks.indexOf(rawTrack);
-  return ["subtitles", "container", idx];
-}
-
 function createSelectionContext(session: () => MediaSessionState) {
   let video = createMemo(() => session().video);
-  const defaultSubtitles = video().defaultSubtitles();
-  let [store, setStore] = createStore<TracksSelection>({
-    video: video().defaultVideo(),
-    audio: video().defaultAudio(),
-    subtitles: defaultSubtitles
-      ? { origin: "container", track: defaultSubtitles }
-      : undefined,
+  const [audio, setAudio] = createSignal(() => video().defaultAudio());
+  const [selectedVideo, setVideo] = createSignal(() => video().defaultVideo());
+  const [subtitles, setSubtitles] = createSignal<
+    SelectedSubtitleTrack | undefined
+  >(() => {
+    const track = video().defaultSubtitles();
+    return track ? { origin: "container" as const, track } : undefined;
+  });
+  const store: TracksSelection = {
+    get audio() {
+      return audio();
+    },
+    get video() {
+      return selectedVideo();
+    },
+    get subtitles() {
+      return subtitles();
+    },
+  };
+
+  const fetchedSubtitles = useQuery<string>(() => {
+    const sub = subtitles();
+    if (sub?.origin === "external") {
+      const id = sub.id;
+      return {
+        queryKey: ["subtitles", "external", id],
+        queryFn: ({ signal }) =>
+          server
+            .GET("/api/subtitles/{id}", {
+              params: { path: { id } },
+              parseAs: "text",
+              signal,
+            })
+            .then(throwResponseErrors),
+        throwOnError: false,
+      };
+    }
+    if (sub?.origin === "container") {
+      const { id, subtitle_tracks } = video().details;
+      const number = subtitle_tracks.indexOf(sub.track);
+      return {
+        queryKey: ["subtitles", "container", id, number],
+        queryFn:
+          number < 0
+            ? skipToken
+            : ({ signal }) =>
+                server
+                  .GET("/api/video/{id}/pull_subtitle", {
+                    params: { path: { id }, query: { number } },
+                    parseAs: "text",
+                    signal,
+                  })
+                  .then(throwResponseErrors),
+        throwOnError: false,
+      };
+    }
+    return { queryKey: ["subtitles", null], queryFn: skipToken };
   });
 
-  const fetchedSubtitles = useQuery(() => ({
-    queryFn: async () => {
-      const sub = store.subtitles;
-      if (!sub) return;
-      tracing.trace("Fetching subtitles");
-
-      if (sub.origin === "container") {
-        const rawTrack = unwrap(
-          sub as Extract<SelectedSubtitleTrack, { origin: "container" }>,
-        ).track;
-        const selectedTrackIdx =
-          video().details.subtitle_tracks.indexOf(rawTrack);
-        if (selectedTrackIdx === -1) {
-          tracing.warn(
-            { videoSubtitlesTracksLen: video().details.subtitle_tracks.length },
-            "Selected track is not found in video",
-          );
-          return;
-        }
-        tracing.debug({ selectedTrackIdx }, "Fetching container subtitles");
-        return await server
-          .GET("/api/video/{id}/pull_subtitle", {
-            params: {
-              query: { number: selectedTrackIdx },
-              path: { id: video().details.id },
-            },
-            parseAs: "text",
-          })
-          .then(throwResponseErrors);
-      }
-
-      if (sub.origin === "external") {
-        const { id } = sub;
-        tracing.debug({ id }, "Fetching external subtitles");
-        const res = await server
-          .GET("/api/subtitles/{id}", {
-            params: { path: { id } },
-            parseAs: "text",
-          })
-          .then(throwResponseErrors);
-        return res;
-      }
-
-      if (sub.origin === "imported") {
-        return sub.text;
-      }
-    },
-    throwOnError: false,
-    enabled: store.subtitles !== undefined,
-    queryKey: subtitleQueryKey(
-      store.subtitles,
-      video().details.subtitle_tracks,
-    ),
-  }));
+  const subtitleText = createMemo(() => {
+    const sub = subtitles();
+    if (sub?.origin === "imported") return sub.text;
+    if (sub && fetchedSubtitles.isSuccess) return fetchedSubtitles.data;
+  });
 
   function selectAudioTrack(index: number) {
     if (index >= video().details.audio_tracks.length) {
@@ -149,8 +134,8 @@ function createSelectionContext(session: () => MediaSessionState) {
       );
       return;
     }
-    setStore("audio", video().details.audio_tracks[index]);
-    const selectedVideoTrack = unwrap(store.video);
+    setAudio(video().details.audio_tracks[index]);
+    const selectedVideoTrack = store.video;
     let videoTrackIndex = selectedVideoTrack
       ? video().details.video_tracks.indexOf(selectedVideoTrack)
       : -1;
@@ -176,7 +161,7 @@ function createSelectionContext(session: () => MediaSessionState) {
         t.enabled = i === index;
       });
     }
-    setStore("video", video().details.video_tracks[index]);
+    setVideo(video().details.video_tracks[index]);
   }
 
   function videoTracks() {
@@ -191,7 +176,7 @@ function createSelectionContext(session: () => MediaSessionState) {
       );
       return;
     }
-    setStore("subtitles", {
+    setSubtitles({
       origin: "container",
       track: video().details.subtitle_tracks[index],
     });
@@ -199,15 +184,15 @@ function createSelectionContext(session: () => MediaSessionState) {
 
   function selectExternalSubtitlesTrack(id: number) {
     tracing.trace({ id }, "Selecting external subtitles");
-    setStore("subtitles", { origin: "external", id });
+    setSubtitles({ origin: "external", id });
   }
 
   function selectImportedSubtitlesTrack(text: string) {
-    setStore("subtitles", { origin: "imported", text });
+    setSubtitles({ origin: "imported", text });
   }
 
   function unsetSubtitlesTrack() {
-    setStore("subtitles", undefined);
+    setSubtitles(undefined);
   }
 
   function containerSubtitlesTracks() {
@@ -221,7 +206,7 @@ function createSelectionContext(session: () => MediaSessionState) {
   return [
     {
       tracks: store,
-      fetchedSubtitles,
+      subtitleText,
       videoTracks,
       audioTracks,
       containerSubtitlesTracks,
@@ -243,8 +228,8 @@ type Props = { video: MediaSessionState } & ParentProps;
 export default function TracksSelectionProvider(props: Props) {
   let context = () => createSelectionContext(() => props.video);
   return (
-    <TracksSelectionContext.Provider value={context()}>
+    <TracksSelectionContext value={context()}>
       {props.children}
-    </TracksSelectionContext.Provider>
+    </TracksSelectionContext>
   );
 }

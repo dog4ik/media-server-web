@@ -1,16 +1,19 @@
+import ArrowDown from "@lucide/solid/icons/arrow-down";
+import ArrowUp from "@lucide/solid/icons/arrow-up";
+import Magnet from "@lucide/solid/icons/magnet";
 import clsx from "clsx";
-import ArrowDown from "lucide-solid/icons/arrow-down";
-import ArrowUp from "lucide-solid/icons/arrow-up";
-import Magnet from "lucide-solid/icons/magnet";
 import {
   createMemo,
   createSignal,
   For,
+  Loading,
   Match,
+  markRaw,
+  onCleanup,
   Show,
-  Suspense,
   Switch,
 } from "solid-js";
+import { useNotifications } from "@/context/NotificationContext";
 import {
   identifierTitle,
   resolutionTier,
@@ -22,7 +25,6 @@ import {
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Skeleton } from "@/ui/skeleton";
-import { Tabs, TabsIndicator, TabsList, TabsTrigger } from "@/ui/tabs";
 import { TextField, TextFieldInput } from "@/ui/textfield";
 import { throwResponseErrors } from "@/utils/errors";
 import { formatSize } from "@/utils/formats";
@@ -57,8 +59,7 @@ type Props = {
 
 type TorrentResultProps = {
   result: Schemas["Torrent"];
-  onClick: (magnetLink: string) => void;
-  grayOut: boolean;
+  onSelect: (link: string | Promise<string | undefined>) => void;
 };
 
 function AttributeBadges(props: { attributes: Schemas["Attributes"] }) {
@@ -92,28 +93,35 @@ function AttributeBadges(props: { attributes: Schemas["Attributes"] }) {
 }
 
 function TorrentResult(props: TorrentResultProps) {
-  let [magnet, setMagnet] = createSignal(props.result.magnet);
+  const [obtainedMagnet, setObtainedMagnet] = createSignal<string>();
+  const magnet = () => props.result.magnet ?? obtainedMagnet();
+  const notify = useNotifications();
+  const lifetime = new AbortController();
+  onCleanup(() => lifetime.abort());
 
   async function obtainMagnetLink() {
-    let provider = props.result.provider;
-    let id = props.result.provider_id;
-    let obtainResponse = await server
-      .GET("/api/torrent/index_magnet_link", {
-        params: { query: { provider, id } },
-      })
-      .then(throwResponseErrors);
-    setMagnet(obtainResponse.magnet_link);
-    return obtainResponse.magnet_link;
+    const { provider, provider_id: id } = props.result;
+    try {
+      const response = await server
+        .GET("/api/torrent/index_magnet_link", {
+          params: { query: { provider, id } },
+          signal: lifetime.signal,
+        })
+        .then(throwResponseErrors);
+      if (lifetime.signal.aborted) return;
+      setObtainedMagnet(response.magnet_link);
+      return response.magnet_link;
+    } catch (error) {
+      if (!lifetime.signal.aborted) {
+        notify(
+          `Failed to obtain magnet link: ${error instanceof Error ? error.message : error}`,
+        );
+      }
+    }
   }
 
-  async function handleClick() {
-    const existingMagnet = magnet();
-    if (existingMagnet) {
-      props.onClick(existingMagnet);
-    } else {
-      let magnetLink = await obtainMagnetLink();
-      props.onClick(magnetLink);
-    }
+  function handleClick() {
+    props.onSelect(magnet() ?? obtainMagnetLink());
   }
 
   let subtitle = () =>
@@ -127,15 +135,15 @@ function TorrentResult(props: TorrentResultProps) {
   return (
     // biome-ignore lint/a11y/useSemanticElements: the row nests its own interactive elements (Obtain button, magnet link), which a <button> cannot contain
     <div
-      class={clsx(
-        "flex cursor-pointer items-center gap-4 px-3 py-2 transition-opacity hover:bg-neutral-800 focus-visible:bg-neutral-800 focus-visible:outline-none",
-        props.grayOut && "opacity-50",
-      )}
+      class="flex cursor-pointer items-center gap-4 px-3 py-2 hover:bg-neutral-800 focus-visible:bg-neutral-800 focus-visible:outline-none"
       role="button"
-      tabIndex={0}
+      tabindex={0}
       onClick={handleClick}
       onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
+        if (
+          e.target === e.currentTarget &&
+          (e.key === "Enter" || e.key === " ")
+        ) {
           e.preventDefault();
           handleClick();
         }
@@ -240,17 +248,23 @@ export default function Step1(props: Props) {
     createSignal<Schemas["TorrentIndexIdentifier"]>("tpb");
   let [resolutionFilter, setResolutionFilter] = createSignal<string>();
 
-  let [query, deferredQuery, setQuery] = useDebounce(
-    300,
-    props.downloadQuery(selectedProvider()),
+  let [query, deferredQuery, setQuery] = useDebounce(300, () =>
+    props.downloadQuery("tpb"),
   );
+
+  let latestSelection = 0;
+  async function selectResult(magnet: string | Promise<string | undefined>) {
+    const selection = ++latestSelection;
+    const link = await magnet;
+    if (link && selection === latestSelection) props.onSelect(link);
+  }
 
   function handleProviderChange(provider: Schemas["TorrentIndexIdentifier"]) {
     if (selectedProvider() !== provider) {
       tracing.trace(`Changing selected provider to: ${provider}`);
       setSelectedProvider(provider);
       setResolutionFilter(undefined);
-      setQuery(props.downloadQuery(provider));
+      setQuery(props.downloadQuery(provider), { immediate: true });
     }
   }
 
@@ -272,15 +286,17 @@ export default function Step1(props: Props) {
       },
     }),
     () => ({
-      placeholderData: (previousData) => previousData,
       // render provider errors (e.g. "movie search is not supported") inline instead of throwing
       throwOnError: false,
+      select: (results) => markRaw(results.slice()),
     }),
   );
 
+  const torrents = () => torrentSearch.latest() ?? [];
+
   let resolutionBuckets = createMemo(() => {
     let counts = new Map<string, number>();
-    for (let torrent of torrentSearch.latest() ?? []) {
+    for (let torrent of torrents()) {
       let label = torrentResolution(torrent);
       counts.set(label, (counts.get(label) ?? 0) + 1);
     }
@@ -294,7 +310,7 @@ export default function Step1(props: Props) {
   });
 
   let visibleTorrents = createMemo(() => {
-    let all = torrentSearch.latest() ?? [];
+    let all = torrents();
     let filter = resolutionFilter();
     let filtered = filter
       ? all.filter((t) => torrentResolution(t) === filter)
@@ -303,7 +319,7 @@ export default function Step1(props: Props) {
   });
 
   return (
-    <Suspense>
+    <Loading>
       <div class="flex h-full min-h-0 flex-col gap-2">
         <div class="flex items-center gap-2">
           <TextField
@@ -313,26 +329,27 @@ export default function Step1(props: Props) {
           >
             <TextFieldInput />
           </TextField>
-          <Tabs
-            value={selectedProvider()}
-            onChange={(provider) =>
-              handleProviderChange(
-                provider as Schemas["TorrentIndexIdentifier"],
-              )
-            }
-            class="w-fit shrink-0"
+          <fieldset
+            aria-label="Torrent provider"
+            class="bg-muted flex shrink-0 items-center rounded-lg p-0.5"
           >
-            <TabsList>
-              <TabsIndicator />
-              <For each={PROVIDERS}>
-                {(provider) => (
-                  <TabsTrigger value={provider}>
-                    {PROVIDER_TAB_LABEL[provider]}
-                  </TabsTrigger>
-                )}
-              </For>
-            </TabsList>
-          </Tabs>
+            <For each={PROVIDERS}>
+              {(provider) => (
+                <Button
+                  variant={
+                    selectedProvider() === provider ? "secondary" : "ghost"
+                  }
+                  size="sm"
+                  aria-pressed={
+                    selectedProvider() === provider ? "true" : "false"
+                  }
+                  onClick={() => handleProviderChange(provider)}
+                >
+                  {PROVIDER_TAB_LABEL[provider]}
+                </Button>
+              )}
+            </For>
+          </fieldset>
         </div>
         <Show when={resolutionBuckets().length > 1}>
           <div class="flex flex-wrap items-center gap-2">
@@ -359,13 +376,14 @@ export default function Step1(props: Props) {
           </div>
         </Show>
         <div class="min-h-0 flex-1 overflow-y-auto">
-          <Switch
-            fallback={
+          <Switch>
+            <Match
+              when={query() !== deferredQuery() || torrentSearch.isPending}
+            >
               <div class="flex flex-col divide-y divide-neutral-800">
                 <For each={[...Array(10)]}>{() => <RowSkeleton />}</For>
               </div>
-            }
-          >
+            </Match>
             <Match when={torrentSearch.isError}>
               <div class="flex size-full flex-col items-center justify-center gap-2">
                 <h3 class="text-2xl text-white">Search failed</h3>
@@ -383,10 +401,7 @@ export default function Step1(props: Props) {
               </div>
             </Match>
             <Match
-              when={
-                (torrentSearch.isPlaceholderData || torrentSearch.isSuccess) &&
-                visibleTorrents().length === 0
-              }
+              when={torrentSearch.isSuccess && visibleTorrents().length === 0}
             >
               <div class="flex size-full flex-col items-center justify-center gap-4">
                 <h3 class="text-2xl text-white">No results match the filter</h3>
@@ -395,20 +410,14 @@ export default function Step1(props: Props) {
                 </Button>
               </div>
             </Match>
-            <Match
-              when={torrentSearch.isPlaceholderData || torrentSearch.isSuccess}
-            >
+            <Match when={torrentSearch.isSuccess}>
               <div class="flex flex-col divide-y divide-neutral-800">
-                <For each={visibleTorrents()}>
-                  {(res) => (
-                    <TorrentResult
-                      grayOut={
-                        torrentSearch.isFetching &&
-                        torrentSearch.isPlaceholderData
-                      }
-                      onClick={props.onSelect}
-                      result={res}
-                    />
+                <For
+                  each={visibleTorrents()}
+                  keyed={(result) => `${result.provider}:${result.provider_id}`}
+                >
+                  {(result) => (
+                    <TorrentResult result={result()} onSelect={selectResult} />
                   )}
                 </For>
               </div>
@@ -416,6 +425,6 @@ export default function Step1(props: Props) {
           </Switch>
         </div>
       </div>
-    </Suspense>
+    </Loading>
   );
 }

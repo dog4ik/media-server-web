@@ -1,5 +1,4 @@
-import { For, type ParentProps, Show } from "solid-js";
-import { createStore } from "solid-js/store";
+import { createStore, For, type ParentProps, Show } from "solid-js";
 import { Checkbox, CheckboxControl } from "@/ui/checkbox";
 import { formatSE, formatSize } from "../../utils/formats";
 import type { Schemas } from "../../utils/serverApi";
@@ -49,7 +48,7 @@ function File(props: FileProps) {
       class="relative flex h-44 w-80 flex-col overflow-hidden rounded-xl select-none"
     >
       <img
-        draggable={false}
+        draggable="false"
         alt=""
         class={`absolute max-h-full max-w-full object-cover transition-all ${props.isSelected ? "brightness-95" : "brightness-50"}`}
         width={320}
@@ -84,8 +83,7 @@ function File(props: FileProps) {
 export default function Step2(props: Props) {
   let [selectedFiles, setSelectedFiles] = createStore<boolean[]>([]);
   function select(idx: number, force: boolean) {
-    setSelectedFiles(idx, force);
-    props.onFileSelect(selectedFiles);
+    selectMany([idx], force);
   }
 
   function selectMany(idxes: number[], force: boolean) {
@@ -93,8 +91,8 @@ export default function Step2(props: Props) {
     for (const idx of idxes) {
       values[idx] = force;
     }
-    setSelectedFiles(values);
-    props.onFileSelect(selectedFiles);
+    setSelectedFiles(() => values);
+    props.onFileSelect(values);
   }
 
   let show = () => {

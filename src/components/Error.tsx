@@ -1,17 +1,17 @@
-import OctagonAlert from "lucide-solid/icons/octagon-alert";
-import RefreshCw from "lucide-solid/icons/refresh-cw";
-import Search from "lucide-solid/icons/search";
-import TriangleAlert from "lucide-solid/icons/triangle-alert";
-import WifiOff from "lucide-solid/icons/wifi-off";
+import OctagonAlert from "@lucide/solid/icons/octagon-exclamation-point";
+import RefreshCw from "@lucide/solid/icons/refresh-cw";
+import Search from "@lucide/solid/icons/search";
+import TriangleAlert from "@lucide/solid/icons/triangle-exclamation-point";
+import WifiOff from "@lucide/solid/icons/wifi-off";
+import type { ComponentProps, JSX } from "@solidjs/web";
 import {
-  type ComponentProps,
-  ErrorBoundary,
-  type JSX,
+  Errored,
   onCleanup,
   type ParentProps,
   Show,
+  useContext,
 } from "solid-js";
-import { useServerStatus } from "@/context/ServerStatusContext";
+import { ServerStatusContext } from "@/context/ServerStatusContext";
 import { Button } from "@/ui/button";
 import {
   BadRequestError,
@@ -51,11 +51,13 @@ function ErrorPanel(props: PanelProps) {
   return (
     <div class="bg-card/70 border-border/60 flex w-full max-w-md flex-col items-center gap-5 rounded-2xl border p-8 text-center shadow-xl backdrop-blur-md">
       <div
-        class="flex size-16 items-center justify-center rounded-full"
-        classList={{
-          "bg-destructive/10 text-destructive": accent() === "destructive",
-          "bg-muted text-muted-foreground": accent() === "muted",
-        }}
+        class={[
+          "flex size-16 items-center justify-center rounded-full",
+          {
+            "bg-destructive/10 text-destructive": accent() === "destructive",
+            "bg-muted text-muted-foreground": accent() === "muted",
+          },
+        ]}
       >
         {props.icon}
       </div>
@@ -83,7 +85,7 @@ function ServerUnavailable(props: { reset: () => void }) {
   // When the connection comes back, automatically retry instead of forcing
   // the user to click. `useServerStatus` may be undefined if the panel is
   // rendered outside the provider (e.g. the root error fallback), so guard it.
-  let status = useServerStatus();
+  let status = useContext(ServerStatusContext);
   if (status) {
     let [, { addWakeSubscriber, removeWakeSubscriber }] = status;
     let id = addWakeSubscriber(props.reset);
@@ -109,19 +111,23 @@ function ServerUnavailable(props: { reset: () => void }) {
 }
 
 type Props = {
-  err: Error;
+  err: unknown;
   reset: () => void;
   context?: string;
 };
 
 export function ApplicationErrorBoundary(
-  props: ComponentProps<typeof ErrorBoundary>,
+  props: ComponentProps<typeof Errored>,
 ) {
   return (
-    <ErrorBoundary
+    <Errored
       fallback={(err, reset) => {
-        if (!(err instanceof BaseError) || err instanceof UnavailableError) {
-          throw err;
+        const failure = err();
+        if (
+          !(failure instanceof BaseError) ||
+          failure instanceof UnavailableError
+        ) {
+          throw failure;
         }
         if (typeof props.fallback === "function") {
           return props.fallback(err, reset);
@@ -130,15 +136,15 @@ export function ApplicationErrorBoundary(
       }}
     >
       {props.children}
-    </ErrorBoundary>
+    </Errored>
   );
 }
 
 export function errorBoundaryFallback(
   context?: string,
-): (err: any, reset: () => void) => JSX.Element {
+): (err: () => unknown, reset: () => void) => JSX.Element {
   return (err, reset) => {
-    return <ErrorComponent err={err} reset={reset} context={context} />;
+    return <ErrorComponent err={err()} reset={reset} context={context} />;
   };
 }
 
@@ -206,7 +212,10 @@ export function ErrorComponent(props: Props) {
         icon={<TriangleAlert size={32} />}
         title="Something went wrong"
         message={
-          props.context ?? props.err.message ?? "An unexpected error occurred."
+          props.context ??
+          (props.err instanceof Error
+            ? props.err.message
+            : "An unexpected error occurred.")
         }
         retry={props.reset}
       />

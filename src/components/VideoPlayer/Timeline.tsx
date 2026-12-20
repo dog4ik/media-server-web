@@ -3,7 +3,7 @@ import {
   createSignal,
   For,
   onCleanup,
-  onMount,
+  onSettled,
   Show,
 } from "solid-js";
 import { formatDuration } from "@/utils/formats";
@@ -140,7 +140,7 @@ export default function Timeline(props: Props) {
     props.onScrubbingChange(false);
   }
 
-  onMount(() => {
+  onSettled(() => {
     document.addEventListener("mousemove", handleDocumentMouseMove);
     document.addEventListener("mouseup", handleDocumentMouseUp);
   });
@@ -157,7 +157,7 @@ export default function Timeline(props: Props) {
     <div
       ref={timelineRef}
       role="slider"
-      tabIndex={0}
+      tabindex={0}
       aria-label="Seek"
       aria-valuemin={0}
       aria-valuemax={props.duration}

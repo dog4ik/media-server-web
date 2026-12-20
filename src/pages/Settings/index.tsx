@@ -1,4 +1,4 @@
-import { ErrorBoundary, Show } from "solid-js";
+import { Errored, Show } from "solid-js";
 import { errorBoundaryFallback } from "@/components/Error";
 import promptConfirm from "@/components/modals/ConfirmationModal";
 import { LanguagePicker } from "@/components/Settings/LanguagePicker";
@@ -36,8 +36,10 @@ function GeneralSettings() {
   return (
     <Show when={remoteSettings.data}>
       <span
-        class="pointer-events-none fixed right-10 bottom-10 text-sm text-white/40 transition-opacity duration-500"
-        classList={{ "opacity-0": saveStatus() === "idle" }}
+        class={[
+          "pointer-events-none fixed right-10 bottom-10 text-sm text-white/40 transition-opacity duration-500",
+          { "opacity-0": saveStatus() === "idle" },
+        ]}
       >
         {saveStatus() === "pending" ? "Saving..." : "Saved"}
       </span>
@@ -88,6 +90,7 @@ function GeneralSettings() {
             <SmartSetting setting="port" />
             <SmartSetting setting="tmdb_key" />
             <SmartSetting setting="tvdb_key" />
+            <SmartSetting setting="direct_tpb_connection" />
             <SmartSetting setting="ffmpeg_path" />
             <SmartSetting setting="intro_detection_ffmpeg_build" />
             <SmartSetting setting="ffprobe_path" />
@@ -107,12 +110,12 @@ function GeneralSettings() {
 
 export default function GeneralSettingsPage() {
   return (
-    <ErrorBoundary fallback={errorBoundaryFallback("Failed to load settings")}>
+    <Errored fallback={errorBoundaryFallback("Failed to load settings")}>
       <div id="settings" class="flex h-full justify-between">
         <SettingsProvider>
           <GeneralSettings />
         </SettingsProvider>
       </div>
-    </ErrorBoundary>
+    </Errored>
   );
 }

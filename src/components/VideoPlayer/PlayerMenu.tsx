@@ -1,13 +1,18 @@
-import ArrowLeft from "lucide-solid/icons/arrow-left";
-import Check from "lucide-solid/icons/check";
-import ChevronRight from "lucide-solid/icons/chevron-right";
-import FastForward from "lucide-solid/icons/fast-forward";
-import Music from "lucide-solid/icons/music";
-import TypeIcon from "lucide-solid/icons/type";
-import Video from "lucide-solid/icons/video";
-import { createSignal, For, Match, Show, Switch } from "solid-js";
-import { unwrap } from "solid-js/store";
-import { Dynamic } from "solid-js/web";
+import ArrowLeft from "@lucide/solid/icons/arrow-left";
+import Check from "@lucide/solid/icons/check";
+import ChevronRight from "@lucide/solid/icons/chevron-right";
+import Music from "@lucide/solid/icons/eighth-notes";
+import FastForward from "@lucide/solid/icons/fast-forward";
+import TypeIcon from "@lucide/solid/icons/type";
+import Video from "@lucide/solid/icons/video";
+import {
+  createSignal,
+  dynamicComponent,
+  For,
+  Match,
+  Show,
+  Switch,
+} from "solid-js";
 import { cn } from "@/lib/cn";
 import {
   type SelectedSubtitleTrack,
@@ -117,6 +122,7 @@ function NavMenuRow(props: {
   row: NavRow;
   onNavigate: (target: SubMenuKey) => void;
 }) {
+  const Icon = dynamicComponent(() => props.row.icon);
   return (
     <button
       type="button"
@@ -124,10 +130,7 @@ function NavMenuRow(props: {
       class="group text-popover-foreground hover:bg-accent hover:text-accent-foreground flex h-12 w-full shrink-0 items-center gap-3 px-3 text-sm transition-colors"
       style={{ height: `${ROW_HEIGHT}px` }}
     >
-      <Dynamic
-        component={props.row.icon}
-        class="text-muted-foreground group-hover:text-accent-foreground size-5 shrink-0 transition-colors"
-      />
+      <Icon class="text-muted-foreground group-hover:text-accent-foreground size-5 shrink-0 transition-colors" />
       <span class="flex-1 truncate text-left">{props.row.label}</span>
       <span class="text-muted-foreground group-hover:text-accent-foreground truncate transition-colors">
         {props.row.value()}
@@ -251,7 +254,7 @@ export default function PlayerMenu(props: MenuProps) {
           label: formatSubtitlesTrack({ origin: "external", id: s.id }),
           selected: () => {
             let t = tracks.subtitles;
-            return t?.origin === "external" && unwrap(t).id === s.id;
+            return t?.origin === "external" && t.id === s.id;
           },
           onSelect: () => selectExternalSubtitlesTrack(s.id),
         }),
@@ -265,7 +268,7 @@ export default function PlayerMenu(props: MenuProps) {
           label: formatSubtitlesTrack({ origin: "container", track: s }),
           selected: () => {
             let t = tracks.subtitles;
-            return t?.origin === "container" && unwrap(t).track === s;
+            return t?.origin === "container" && t.track === s;
           },
           onSelect: () => selectContainerSubtitlesTrack(i),
           disabled: !s.is_text_format,
@@ -278,7 +281,7 @@ export default function PlayerMenu(props: MenuProps) {
         (a, i): SelectRow => ({
           kind: "select",
           label: `${i + 1}. ${formatAudioTrack(a)}`,
-          selected: () => a === unwrap(tracks.audio),
+          selected: () => a === tracks.audio,
           onSelect: () => selectAudioTrack(i),
         }),
       ),
@@ -288,7 +291,7 @@ export default function PlayerMenu(props: MenuProps) {
         (v, i): SelectRow => ({
           kind: "select",
           label: `${i + 1}. ${formatVideoTrack(v)}`,
-          selected: () => v === unwrap(tracks.video),
+          selected: () => v === tracks.video,
           onSelect: () => selectVideoTrack(i, props.videoRef),
           disabled: false,
         }),

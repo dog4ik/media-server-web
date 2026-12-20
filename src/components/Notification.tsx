@@ -1,7 +1,7 @@
+import X from "@lucide/solid/icons/x";
 import { Link, type LinkOptions } from "@tanstack/solid-router";
 import clsx from "clsx";
-import X from "lucide-solid/icons/x";
-import { createSignal, onMount, type ParentProps, Show } from "solid-js";
+import { createSignal, onSettled, type ParentProps, Show } from "solid-js";
 import { buttonVariants } from "@/ui/button";
 
 function useClose(cb: () => void, time: number) {
@@ -57,7 +57,7 @@ export default function Notification(
   }
   let timeLine: HTMLDivElement = {} as any;
   let animation: Animation;
-  onMount(() => {
+  onSettled(() => {
     animation = timeLine.animate(
       TIMELINE_KEYFRAMES,
       props.duration ?? ANIMATION_DURATION,

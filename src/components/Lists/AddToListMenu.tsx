@@ -1,9 +1,8 @@
-import Check from "lucide-solid/icons/check";
-import Clock from "lucide-solid/icons/clock";
-import Heart from "lucide-solid/icons/heart";
-import ListVideo from "lucide-solid/icons/list-video";
-import { type Component, For, Show } from "solid-js";
-import { Dynamic } from "solid-js/web";
+import Check from "@lucide/solid/icons/check";
+import Clock from "@lucide/solid/icons/clock";
+import Heart from "@lucide/solid/icons/heart";
+import ListVideo from "@lucide/solid/icons/list-video";
+import { type Component, dynamicComponent, For, Show } from "solid-js";
 import { MenuRow } from "@/components/ContextMenu/Menu";
 import { RecursiveRow } from "@/components/ContextMenu/MoreButton";
 import { useListActions } from "@/lib/lists";
@@ -27,12 +26,10 @@ type ListRowProps = {
 };
 
 function ListRow(props: ListRowProps) {
+  const Icon = dynamicComponent(() => props.icon);
   return (
     <MenuRow onClick={props.onClick}>
-      <Dynamic
-        component={props.icon}
-        class="text-muted-foreground size-4 shrink-0"
-      />
+      <Icon class="text-muted-foreground size-4 shrink-0" />
       <span class="flex-1 truncate text-left">{props.name}</span>
       <Show when={props.inList}>
         <Check class="size-4 shrink-0" />
@@ -46,6 +43,14 @@ function ListRow(props: ListRowProps) {
  * marked with a check and clicking them removes the item (when it is local).
  */
 export function AddToListMenu(props: Props) {
+  return (
+    <RecursiveRow title="Add to list">
+      <ListRows {...props} />
+    </RecursiveRow>
+  );
+}
+
+function ListRows(props: Props) {
   let actions = useListActions({
     items: props.items,
     memberships: () => props.memberships?.(),
@@ -55,7 +60,7 @@ export function AddToListMenu(props: Props) {
   });
 
   return (
-    <RecursiveRow title="Add to list">
+    <>
       <ListRow
         icon={Clock}
         name={actions.watchlistName()}
@@ -78,6 +83,6 @@ export function AddToListMenu(props: Props) {
           />
         )}
       </For>
-    </RecursiveRow>
+    </>
   );
 }

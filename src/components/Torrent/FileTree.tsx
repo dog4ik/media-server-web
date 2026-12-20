@@ -1,9 +1,8 @@
-import ChevronDown from "lucide-solid/icons/chevron-down";
-import ChevronUp from "lucide-solid/icons/chevron-up";
-import FileIcon from "lucide-solid/icons/file";
-import DirIcon from "lucide-solid/icons/folder";
-import { For, Show } from "solid-js";
-import { createStore, produce } from "solid-js/store";
+import ChevronDown from "@lucide/solid/icons/chevron-down";
+import ChevronUp from "@lucide/solid/icons/chevron-up";
+import FileIcon from "@lucide/solid/icons/file";
+import DirIcon from "@lucide/solid/icons/folder";
+import { createStore, For, Show } from "solid-js";
 import { Button } from "@/ui/button";
 import { Progress } from "@/ui/progress";
 import {
@@ -187,21 +186,19 @@ type Props = {
 export function FileTree(props: Props) {
   let [tree, setTree] = createStore(createTree(props.files));
   function onCollapseToggle(fullPath: string[]) {
-    setTree(
-      produce((tree) => {
-        let current: Entry | undefined;
-        for (const path of fullPath) {
-          if (current === undefined) {
-            current = tree.find((el) => el.path === path);
-          } else if ("children" in current) {
-            current = current.children.find((el) => el.path === path);
-          }
+    setTree((tree) => {
+      let current: Entry | undefined;
+      for (const path of fullPath) {
+        if (current === undefined) {
+          current = tree.find((el) => el.path === path);
+        } else if ("children" in current) {
+          current = current.children.find((el) => el.path === path);
         }
-        if (current && "children" in current) {
-          current.isCollapsed = !current.isCollapsed;
-        }
-      }),
-    );
+      }
+      if (current && "children" in current) {
+        current.isCollapsed = !current.isCollapsed;
+      }
+    });
   }
   return (
     <div class="py-2">

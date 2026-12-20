@@ -1,16 +1,21 @@
-import {
-  type ColumnDef,
-  createSolidTable,
-  type ExpandedState,
-  flexRender,
-  getCoreRowModel,
-  getExpandedRowModel,
-  getFilteredRowModel,
-  type Row,
-  type RowSelectionState,
-} from "@tanstack/solid-table";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import type { BitField } from "@/lib/bitfield";
+import {
+  type ColumnDef,
+  columnVisibilityFeature,
+  createExpandedRowModel,
+  createSortedRowModel,
+  createTable,
+  type ExpandedState,
+  flexRender,
+  type Row,
+  type RowSelectionState,
+  rowExpandingFeature,
+  rowSelectionFeature,
+  rowSortingFeature,
+  sortFns,
+  tableFeatures,
+} from "@/lib/solidTable";
 import { Button } from "@/ui/button";
 import { Checkbox, CheckboxControl } from "@/ui/checkbox";
 import { Progress } from "@/ui/progress";
@@ -32,6 +37,16 @@ import {
 } from "@/utils/torrent_file_tree";
 import { TableColumnHeader } from "./ColumnHeader";
 import { DirectoryIcon, FileIcon } from "./EntryIcon";
+
+const fileFeatures = tableFeatures({
+  columnVisibilityFeature,
+  rowExpandingFeature,
+  rowSelectionFeature,
+  rowSortingFeature,
+  sortFns,
+  expandedRowModel: createExpandedRowModel(),
+  sortedRowModel: createSortedRowModel(),
+});
 
 const PRIORITY_OPTIONS: Schemas["Priority"][] = [
   "disabled",
@@ -81,7 +96,7 @@ export function FileList(props: Props) {
   let rowSelection = createMemo(() => createTanstackRowSelectionState(data()));
 
   function onPrioritySelectorChange(
-    row: Row<Entry>,
+    row: Row<typeof fileFeatures, Entry>,
     newPriority: Schemas["Priority"],
   ) {
     function collectDirFile(dir: Directory, files: File[]) {
@@ -103,7 +118,7 @@ export function FileList(props: Props) {
     }
   }
 
-  let columns: ColumnDef<Entry>[] = [
+  let columns: ColumnDef<typeof fileFeatures, Entry>[] = [
     {
       accessorFn: (f) => f.path.at(-1)!,
       id: "path",
@@ -112,38 +127,40 @@ export function FileList(props: Props) {
           <TableColumnHeader title="Path" column={header.column} />
         </>
       ),
-      cell: ({ row, getValue }) => (
+      cell: (cell) => (
         <div
           style={{
-            "padding-left": `${row.depth * 2}rem`,
+            "padding-left": `${cell.row.depth * 2}rem`,
           }}
         >
           <div class="flex items-center gap-1">
             <Checkbox
-              indeterminate={row.getIsSomeSelected()}
-              checked={row.getIsSelected() || row.getIsAllSubRowsSelected()}
+              indeterminate={cell.row.getIsSomeSelected()}
+              checked={
+                cell.row.getIsSelected() || cell.row.getIsAllSubRowsSelected()
+              }
               onChange={(val) =>
                 val
-                  ? batchChangePirority([row.original], "medium")
-                  : batchChangePirority([row.original], "disabled")
+                  ? batchChangePirority([cell.row.original], "medium")
+                  : batchChangePirority([cell.row.original], "disabled")
               }
               aria-label="Select all"
             >
               <CheckboxControl />
             </Checkbox>{" "}
             <Show
-              when={row.getCanExpand()}
+              when={cell.row.getCanExpand()}
               fallback={
                 <button type="button">
-                  <FileIcon name={row.original.path.at(-1)!} />
+                  <FileIcon name={cell.row.original.path.at(-1)!} />
                 </button>
               }
             >
-              <Button onClick={row.getToggleExpandedHandler()}>
-                <DirectoryIcon expanded={row.getIsExpanded()} />
+              <Button onClick={cell.row.getToggleExpandedHandler()}>
+                <DirectoryIcon expanded={cell.row.getIsExpanded()} />
               </Button>
             </Show>{" "}
-            {getValue<string>()}
+            {cell.getValue<string>()}
           </div>
         </div>
       ),
@@ -242,7 +259,8 @@ export function FileList(props: Props) {
     },
   ];
 
-  let table = createSolidTable({
+  let table = createTable({
+    features: fileFeatures,
     get data() {
       return data();
     },
@@ -257,9 +275,6 @@ export function FileList(props: Props) {
     },
     onExpandedChange: setExpanded,
     getSubRows: (row) => ("children" in row ? row.children : undefined),
-    getCoreRowModel: getCoreRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
-    getExpandedRowModel: getExpandedRowModel(),
   });
 
   function batchChangePirority(
@@ -304,7 +319,7 @@ export function FileList(props: Props) {
             <TableRow>
               <For each={headerGroup.headers}>
                 {(header) => (
-                  <TableCell colSpan={header.colSpan}>
+                  <TableCell colspan={header.colSpan}>
                     <Show when={!header.isPlaceholder}>
                       <div>
                         {flexRender(

@@ -1,8 +1,8 @@
 import { Badge as BadgePrimitive } from "@kobalte/core/badge";
+import type { ComponentProps, ValidComponent } from "@solidjs/web";
 import type { VariantProps } from "cva";
 import { cva } from "cva";
-import type { ComponentProps, ValidComponent } from "solid-js";
-import { splitProps } from "solid-js";
+import { omit } from "solid-js";
 import { twMerge } from "tailwind-merge";
 
 export const badgeVariants = cva({
@@ -32,7 +32,7 @@ export type BadgeProps<T extends ValidComponent = "span"> = ComponentProps<
 export const Badge = <T extends ValidComponent = "span">(
   props: BadgeProps<T>,
 ) => {
-  const [, rest] = splitProps(props as BadgeProps, ["class", "variant"]);
+  const rest = omit(props as BadgeProps, "class", "variant");
 
   return (
     <BadgePrimitive

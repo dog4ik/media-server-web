@@ -1,16 +1,16 @@
+import Captions from "@lucide/solid/icons/captions";
+import Loader from "@lucide/solid/icons/loader";
+import Maximize from "@lucide/solid/icons/maximize";
+import Pause from "@lucide/solid/icons/pause";
+import Play from "@lucide/solid/icons/play";
+import Settings from "@lucide/solid/icons/settings";
+import type { JSX } from "@solidjs/web";
 import { Link, type LinkOptions } from "@tanstack/solid-router";
 import clsx from "clsx";
-import Captions from "lucide-solid/icons/captions";
-import Loader from "lucide-solid/icons/loader";
-import Maximize from "lucide-solid/icons/maximize";
-import Pause from "lucide-solid/icons/pause";
-import Play from "lucide-solid/icons/play";
-import Settings from "lucide-solid/icons/settings";
 import {
   createSignal,
-  type JSX,
   onCleanup,
-  onMount,
+  onSettled,
   type ParentProps,
   Show,
 } from "solid-js";
@@ -122,13 +122,13 @@ export default function VideoPlayer(props: Props) {
   const [_isFullScreen, setIsFullScreen] = createSignal(false);
   let [showControls, setShowControls] = createSignal(true);
   let [showCaptions, setShowCaptions] = createSignal(
-    tracks.subtitles !== undefined,
+    () => tracks.subtitles !== undefined,
   );
   let [showMenu, setShowMenu] = createSignal(false);
   let [volume, setVolume] = createSignal(getInitialVolume());
   let [playbackSpeed, setPlaybackSpeed] = createSignal(1);
-  let [time, setTime] = createSignal(props.initialTime);
-  let [duration, setDuration] = createSignal(props.initialDuration);
+  let [time, setTime] = createSignal(() => props.initialTime);
+  let [duration, setDuration] = createSignal(() => props.initialDuration);
 
   let shouldShowControls = () =>
     (showControls() || isScrubbing() || isEnded() || showMenu()) &&
@@ -388,9 +388,13 @@ export default function VideoPlayer(props: Props) {
     }
   }
 
-  onMount(() => {
+  onSettled(() => {
     tracing.debug("Mounted video player");
-    props.mediaSession.start(videoRef);
+    void props.mediaSession.start(videoRef).catch((error) => {
+      tracing.error({ error }, "Failed to start playback");
+      setIsMetadataLoading(false);
+      setIsError(true);
+    });
     videoRef.volume = getInitialVolume();
     window.addEventListener("keydown", handleKeyboardPress);
     document.addEventListener("mouseup", handleMouseUp);
@@ -398,7 +402,7 @@ export default function VideoPlayer(props: Props) {
 
   onCleanup(() => {
     tracing.debug("Unmounted video player");
-    setIsMetadataLoading(true);
+    clearTimeout(showControlsTimeout);
     clearTimeout(seekDebounceTimeout);
     document.removeEventListener("mouseup", handleMouseUp);
     window.removeEventListener("keydown", handleKeyboardPress);
@@ -471,7 +475,7 @@ export default function VideoPlayer(props: Props) {
         )}
         controls={false}
         autoplay
-        draggable={false}
+        draggable="false"
       >
         Browser does not support videos
       </video>

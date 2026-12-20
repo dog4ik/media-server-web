@@ -1,4 +1,4 @@
-import ChevronRight from "lucide-solid/icons/chevron-right";
+import ChevronRight from "@lucide/solid/icons/chevron-right";
 import type { ParentProps } from "solid-js";
 import { cn } from "@/utils/cn";
 

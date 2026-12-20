@@ -1,10 +1,11 @@
 import {
   createContext,
   createSignal,
+  createStore,
   onCleanup,
   type ParentProps,
+  snapshot,
 } from "solid-js";
-import { createStore, produce } from "solid-js/store";
 import { useRequiredContext } from "@/lib/context";
 import {
   extendEpisode,
@@ -146,6 +147,10 @@ function createServerStatusContext(
   let [isConnecting, setIsConnecting] = createSignal(true);
   let [isErrored, setIsErrored] = createSignal(false);
 
+  let [completedScan, setCompletedScan] =
+    createSignal<Schemas["Task_LibraryScanTask"]>();
+  const discardScanResult = () => setCompletedScan(undefined);
+
   let [tasks, setTasks] = createStore<Schemas["TasksSnapshot"]>({
     intro_detection_tasks: [],
     library_scan_tasks: [],
@@ -194,8 +199,9 @@ function createServerStatusContext(
     return wakeSubscribers.delete(id);
   }
 
-  serverStatus.setConnectedHandler((snapshot) => {
-    setTasks(snapshot);
+  serverStatus.setConnectedHandler((state) => {
+    if (state.library_scan_tasks.length) discardScanResult();
+    setTasks(() => state);
   });
 
   async function notifyVideoTask(
@@ -221,11 +227,9 @@ function createServerStatusContext(
 
   serverStatus.addProgressHandler("transcode", async (progress) => {
     if (progress.progress_type === "start") {
-      setTasks(
-        produce((s) => {
-          s.transcode_tasks.push(progress.task);
-        }),
-      );
+      setTasks((s) => {
+        s.transcode_tasks.push(progress.task);
+      });
       await notifyVideoTask(
         progress.task.kind.video_id,
         "start",
@@ -239,7 +243,9 @@ function createServerStatusContext(
         (t) => t.id === progress.activity_id,
       );
       if (idx !== -1)
-        setTasks("transcode_tasks", idx, "latest_progress", progress.progress);
+        setTasks((draft) => {
+          draft.transcode_tasks[idx].latest_progress = progress.progress;
+        });
       return;
     }
     let task = tasks.transcode_tasks.find((t) => t.id === progress.activity_id);
@@ -252,19 +258,19 @@ function createServerStatusContext(
           progress.activity_id,
         );
       }
-      setTasks("transcode_tasks", (arr) =>
-        arr.filter((t) => t.id !== progress.activity_id),
-      );
+      setTasks((draft) => {
+        draft.transcode_tasks = draft.transcode_tasks.filter(
+          (t) => t.id !== progress.activity_id,
+        );
+      });
     }
   });
 
   serverStatus.addProgressHandler("previews", async (progress) => {
     if (progress.progress_type === "start") {
-      setTasks(
-        produce((s) => {
-          s.previews_tasks.push(progress.task);
-        }),
-      );
+      setTasks((s) => {
+        s.previews_tasks.push(progress.task);
+      });
       await notifyVideoTask(
         progress.task.kind.video_id,
         "start",
@@ -278,7 +284,9 @@ function createServerStatusContext(
         (t) => t.id === progress.activity_id,
       );
       if (idx !== -1)
-        setTasks("previews_tasks", idx, "latest_progress", progress.progress);
+        setTasks((draft) => {
+          draft.previews_tasks[idx].latest_progress = progress.progress;
+        });
       return;
     }
     let task = tasks.previews_tasks.find((t) => t.id === progress.activity_id);
@@ -291,23 +299,28 @@ function createServerStatusContext(
           progress.activity_id,
         );
       }
-      setTasks("previews_tasks", (arr) =>
-        arr.filter((t) => t.id !== progress.activity_id),
-      );
+      setTasks((draft) => {
+        draft.previews_tasks = draft.previews_tasks.filter(
+          (t) => t.id !== progress.activity_id,
+        );
+      });
     }
   });
 
   serverStatus.addProgressHandler("libraryscan", (progress) => {
     if (progress.progress_type === "start") {
-      setTasks(
-        produce((s) => {
-          s.library_scan_tasks.push(progress.task);
-        }),
-      );
+      discardScanResult();
+      setTasks((s) => {
+        s.library_scan_tasks.push(progress.task);
+      });
       notificator({ message: "Started library scan" });
       return;
     }
     if (progress.progress_type === "finish") {
+      const task = tasks.library_scan_tasks.find(
+        (t) => t.id === progress.activity_id,
+      );
+      if (task) setCompletedScan(snapshot(task));
       notificator({ message: "Finished library scan" });
       queryApi.invalidateQueries("get", "/api/local_shows");
       queryApi.invalidateQueries("get", "/api/show/{id}");
@@ -318,44 +331,37 @@ function createServerStatusContext(
       queryApi.invalidateQueries("get", "/api/resources");
     }
     if (progress.progress_type === "pending") {
-      setTasks("library_scan_tasks", 0, "latest_progress", progress.progress);
-      let chunk = progress.progress;
-      if (
-        chunk.type === "metadata_fetch" &&
-        chunk.event_result.type === "fail"
-      ) {
-        let failed = chunk.event_result;
-        setTasks(
-          "library_scan_tasks",
-          0,
-          "kind",
-          "failed_content",
-          (content) => [
-            ...content,
-            {
-              content_type: failed.content_type,
-              title: failed.title,
-              videos: failed.videos,
-            },
-          ],
+      const chunk = progress.progress;
+      setTasks((draft) => {
+        const task = draft.library_scan_tasks.find(
+          (t) => t.id === progress.activity_id,
         );
-      }
+        if (!task) return;
+        task.latest_progress = chunk;
+        if (
+          chunk.type === "metadata_fetch" &&
+          chunk.event_result.type === "fail"
+        ) {
+          const { content_type, title, videos } = chunk.event_result;
+          task.kind.failed_content.push({ content_type, title, videos });
+        }
+      });
       return;
     }
     if (isTerminal(progress.progress_type)) {
-      setTasks("library_scan_tasks", (arr) =>
-        arr.filter((t) => t.id !== progress.activity_id),
-      );
+      setTasks((draft) => {
+        draft.library_scan_tasks = draft.library_scan_tasks.filter(
+          (t) => t.id !== progress.activity_id,
+        );
+      });
     }
   });
 
   serverStatus.addProgressHandler("introdetection", async (progress) => {
     if (progress.progress_type === "start") {
-      setTasks(
-        produce((s) => {
-          s.intro_detection_tasks.push(progress.task);
-        }),
-      );
+      setTasks((s) => {
+        s.intro_detection_tasks.push(progress.task);
+      });
       let season = await fetchSeason(
         progress.task.kind.show_id.toString(),
         progress.task.kind.season,
@@ -378,12 +384,9 @@ function createServerStatusContext(
         (t) => t.id === progress.activity_id,
       );
       if (idx !== -1)
-        setTasks(
-          "intro_detection_tasks",
-          idx,
-          "latest_progress",
-          progress.progress,
-        );
+        setTasks((draft) => {
+          draft.intro_detection_tasks[idx].latest_progress = progress.progress;
+        });
       return;
     }
     let task = tasks.intro_detection_tasks.find(
@@ -407,19 +410,19 @@ function createServerStatusContext(
           );
         }
       }
-      setTasks("intro_detection_tasks", (arr) =>
-        arr.filter((t) => t.id !== progress.activity_id),
-      );
+      setTasks((draft) => {
+        draft.intro_detection_tasks = draft.intro_detection_tasks.filter(
+          (t) => t.id !== progress.activity_id,
+        );
+      });
     }
   });
 
   serverStatus.addProgressHandler("watchsession", (progress) => {
     if (progress.progress_type === "start") {
-      setTasks(
-        produce((s) => {
-          s.watch_sessions.push(progress.task);
-        }),
-      );
+      setTasks((s) => {
+        s.watch_sessions.push(progress.task);
+      });
       return;
     }
     if (progress.progress_type === "pending") {
@@ -427,23 +430,25 @@ function createServerStatusContext(
         (t) => t.id === progress.activity_id,
       );
       if (idx !== -1)
-        setTasks("watch_sessions", idx, "latest_progress", progress.progress);
+        setTasks((draft) => {
+          draft.watch_sessions[idx].latest_progress = progress.progress;
+        });
       return;
     }
     if (isTerminal(progress.progress_type)) {
-      setTasks("watch_sessions", (arr) =>
-        arr.filter((t) => t.id !== progress.activity_id),
-      );
+      setTasks((draft) => {
+        draft.watch_sessions = draft.watch_sessions.filter(
+          (t) => t.id !== progress.activity_id,
+        );
+      });
     }
   });
 
   serverStatus.addProgressHandler("torrent", (progress) => {
     if (progress.progress_type === "start") {
-      setTasks(
-        produce((s) => {
-          s.torrent_tasks.push(progress.task);
-        }),
-      );
+      setTasks((s) => {
+        s.torrent_tasks.push(progress.task);
+      });
       return;
     }
     if (progress.progress_type === "pending") {
@@ -451,13 +456,17 @@ function createServerStatusContext(
         (t) => t.id === progress.activity_id,
       );
       if (idx !== -1)
-        setTasks("torrent_tasks", idx, "latest_progress", progress.progress);
+        setTasks((draft) => {
+          draft.torrent_tasks[idx].latest_progress = progress.progress;
+        });
       return;
     }
     if (isTerminal(progress.progress_type)) {
-      setTasks("torrent_tasks", (arr) =>
-        arr.filter((t) => t.id !== progress.activity_id),
-      );
+      setTasks((draft) => {
+        draft.torrent_tasks = draft.torrent_tasks.filter(
+          (t) => t.id !== progress.activity_id,
+        );
+      });
     }
   });
 
@@ -467,8 +476,9 @@ function createServerStatusContext(
       isErrored,
       serverStatus,
       tasks,
+      completedScan,
     },
-    { addWakeSubscriber, removeWakeSubscriber },
+    { addWakeSubscriber, removeWakeSubscriber, discardScanResult },
   ] as const;
 }
 
@@ -476,8 +486,6 @@ export default function TaskContextProvider(props: ParentProps) {
   let notificator = useRawNotifications();
   let context = createServerStatusContext(notificator);
   return (
-    <ServerStatusContext.Provider value={context}>
-      {props.children}
-    </ServerStatusContext.Provider>
+    <ServerStatusContext value={context}>{props.children}</ServerStatusContext>
   );
 }

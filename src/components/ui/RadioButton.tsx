@@ -1,4 +1,4 @@
-import Check from "lucide-solid/icons/check";
+import Check from "@lucide/solid/icons/check";
 
 type Props = {
   checked?: boolean;

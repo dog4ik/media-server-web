@@ -1,9 +1,10 @@
-import { useQuery } from "@tanstack/solid-query";
 import { useRouterState } from "@tanstack/solid-router";
 import {
   createContext,
   createEffect,
+  createMemo,
   createSignal,
+  latest,
   onCleanup,
   type ParentProps,
   Show,
@@ -18,16 +19,11 @@ export const BackdropContext = createContext<BackdropContextType>();
 export const useBackdropContext = () =>
   useRequiredContext(BackdropContext, "BackdropContext");
 
-export function setBackdrop(url: (string | undefined)[]) {
-  const [, { changeBackdrop }] = useBackdropContext();
-  changeBackdrop(url);
-}
-
 function createBackdropContext() {
   let routerState = useRouterState();
 
   let [backdropSrcList, setBackdropSrcList] = createSignal<
-    (string | undefined)[]
+    readonly (string | undefined)[]
   >([]);
   let [hover, setHover] = createSignal(false);
 
@@ -35,7 +31,6 @@ function createBackdropContext() {
     let { resolve, reject, promise } =
       Promise.withResolvers<HTMLImageElement>();
     const img = new Image();
-    img.src = url;
     img.onload = () => {
       resolve(img);
     };
@@ -44,22 +39,23 @@ function createBackdropContext() {
       reject();
     };
     img.onabort = () => {
-      tracing.debug({ src: img.src }, "Aborted image download");
+      reject();
     };
+    img.src = url;
     return promise;
   }
 
-  async function loadImages(sources: (string | undefined)[]) {
+  async function loadImages(sources: readonly (string | undefined)[]) {
     for (const source of sources.filter((source) => source !== undefined)) {
       const img = await loadImage(source).catch(() => undefined);
       if (img) {
         return img;
       }
     }
-    throw Error("Failed to load backdrop sources");
+    return undefined;
   }
 
-  function changeBackdrop(url: (string | undefined)[]) {
+  function changeBackdrop(url: readonly (string | undefined)[]) {
     tracing.trace({ url }, "Changing backdrop source list");
     setBackdropSrcList(url);
   }
@@ -68,25 +64,26 @@ function createBackdropContext() {
     changeBackdrop([]);
   }
 
-  createEffect(() => {
-    let onBackdropRoute = routerState().matches.some(
-      (match) => match.staticData.backdrop,
-    );
-    if (!onBackdropRoute) {
-      removeBackdrop();
-    }
-  });
-
-  let backdropQuery = useQuery(() => ({
-    queryFn: () => {
-      return loadImages(backdropSrcList());
+  createEffect(
+    () => routerState().matches.some((match) => match.staticData.backdrop),
+    (active) => {
+      if (!active) removeBackdrop();
     },
-    queryKey: ["backdrop", backdropSrcList()],
-    enabled: backdropSrcList().length > 0,
-  }));
+  );
+
+  const image = createMemo(() => {
+    const sources = backdropSrcList();
+    return sources.length
+      ? loadImages(sources).then((image) => ({ sources, image }))
+      : undefined;
+  });
+  const backdrop = () => {
+    const result = latest(image);
+    return result?.sources === backdropSrcList() ? result.image : undefined;
+  };
 
   return [
-    { hover, backdropQuery },
+    { hover, backdrop },
     { changeBackdrop, removeBackdrop, setHover },
   ] as const;
 }
@@ -94,7 +91,7 @@ function createBackdropContext() {
 export default function BackdropProvider(props: ParentProps) {
   let context = createBackdropContext();
   return (
-    <BackdropContext.Provider value={context}>
+    <BackdropContext value={context}>
       <Show
         when={context[0].hover()}
         fallback={
@@ -118,12 +115,12 @@ export default function BackdropProvider(props: ParentProps) {
         </style>
       </Show>
       {props.children}
-    </BackdropContext.Provider>
+    </BackdropContext>
   );
 }
 
 export function HoverArea() {
-  let [{ backdropQuery }, { setHover }] = useBackdropContext();
+  let [{ backdrop }, { setHover }] = useBackdropContext();
   onCleanup(() => setHover(false));
 
   return (
@@ -135,7 +132,7 @@ export function HoverArea() {
       class="h-32 w-40 overflow-hidden rounded-2xl border-2 border-dashed border-white duration-0"
     >
       <div style={{ "clip-path": "inset(0px)" }} class="size-full">
-        <Show when={backdropQuery.isSuccess && backdropQuery.data}>
+        <Show when={backdrop()}>
           {(backdrop) => {
             return (
               <img

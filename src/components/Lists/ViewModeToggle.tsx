@@ -1,5 +1,5 @@
-import LayoutGrid from "lucide-solid/icons/layout-grid";
-import List from "lucide-solid/icons/list";
+import LayoutGrid from "@lucide/solid/icons/layout-grid";
+import List from "@lucide/solid/icons/list";
 import { cn } from "@/lib/cn";
 
 export type ViewMode = "grid" | "list";
@@ -22,7 +22,7 @@ export function ViewModeToggle(props: Props) {
       <button
         type="button"
         title="Grid view"
-        aria-pressed={props.mode === "grid"}
+        aria-pressed={props.mode === "grid" ? "true" : "false"}
         class={buttonClass(props.mode === "grid")}
         onClick={() => props.onChange("grid")}
       >
@@ -31,7 +31,7 @@ export function ViewModeToggle(props: Props) {
       <button
         type="button"
         title="List view"
-        aria-pressed={props.mode === "list"}
+        aria-pressed={props.mode === "list" ? "true" : "false"}
         class={buttonClass(props.mode === "list")}
         onClick={() => props.onChange("list")}
       >

@@ -1,5 +1,9 @@
-import { QueryClientProvider } from "@tanstack/solid-query";
-import { SolidQueryDevtools } from "@tanstack/solid-query-devtools";
+import {
+  noop,
+  QueryClientProvider,
+  type QueryExecuteOptions,
+  type QueryKey,
+} from "@tanstack/solid-query";
 import {
   createRootRouteWithContext,
   createRoute,
@@ -8,7 +12,8 @@ import {
   Outlet,
 } from "@tanstack/solid-router";
 import { TanStackRouterDevtools } from "@tanstack/solid-router-devtools";
-import { Suspense } from "solid-js";
+import { Loading } from "solid-js";
+import { DescriptionSkeleton } from "@/components/Description";
 import { ErrorComponent } from "@/components/Error";
 import { ColorSettingsPage } from "@/pages/Settings/ClientSettings";
 import {
@@ -62,14 +67,12 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
           <Outlet />
         </Layout>
         <TanStackRouterDevtools />
-        <SolidQueryDevtools initialIsOpen={false} />
       </QueryClientProvider>
     </>
   ),
-  errorComponent: ({ error, info, reset }) => {
-    console.error(error, info);
-    return <ErrorComponent err={error} reset={reset} />;
-  },
+  errorComponent: (props) => (
+    <ErrorComponent err={props.error} reset={props.reset} />
+  ),
   head: () => metaHead("", "Web interface for your media server."),
 });
 
@@ -78,9 +81,9 @@ const pageRoute = createRoute({
   id: "page",
   component: () => (
     <PageLayout>
-      <Suspense>
+      <Loading>
         <Outlet />
-      </Suspense>
+      </Loading>
     </PageLayout>
   ),
 });
@@ -161,6 +164,13 @@ function validateWatchParams(search: Record<string, unknown>): WatchParams {
     throw Error("failed to parse video id");
   }
   return { variant_id, video_id };
+}
+
+// Optional route data warms the cache without delaying navigation or failing the loader.
+function prefetch<TData, TError, TKey extends QueryKey>(
+  options: QueryExecuteOptions<TData, TError, TData, TData, TKey>,
+) {
+  void queryClient.query(options).catch(noop);
 }
 
 const movieOpts = (id: string, provider: Schemas["MetadataProvider"]) =>
@@ -245,7 +255,7 @@ const moviesRoute = createRoute({
     crumbs: [{ label: "Movies", link: linkOptions({ to: "/movies" }) }],
   }),
   loader: () => {
-    queryClient.prefetchQuery(
+    prefetch(
       queryApi.queryOptions("get", "/api/local_movies", () => ({
         params: {
           query: {
@@ -259,10 +269,17 @@ const moviesRoute = createRoute({
   head: () => metaHead("Movies", "Browse your movie library."),
 });
 
+const detailPendingOptions = {
+  pendingComponent: () => <DescriptionSkeleton direction="vertical" />,
+  pendingMs: 120,
+  pendingMinMs: 0,
+};
+
 const movieRoute = createRoute({
   getParentRoute: () => pageRoute,
   path: "movies/$id",
   component: Movie,
+  ...detailPendingOptions,
   staticData: { backdrop: true },
   validateSearch: validateProviderParam,
   beforeLoad: ({ params, search }) => ({
@@ -279,12 +296,13 @@ const movieRoute = createRoute({
   loaderDeps: ({ search }) => ({ provider: search.provider }),
   loader: async ({ params, deps }) => {
     // Blocking: head needs the title/plot
-    const movie = await queryClient.ensureQueryData(
-      movieOpts(params.id, deps.provider)(),
-    );
+    const movie = await queryClient.query({
+      ...movieOpts(params.id, deps.provider)(),
+      staleTime: "static",
+    });
 
     if (movie.provider === "local") {
-      queryClient.prefetchQuery(byContentOpts("movie", +movie.provider_id)());
+      prefetch(byContentOpts("movie", +movie.provider_id)());
     }
     return { title: movie.title, description: movie.plot ?? "" };
   },
@@ -303,7 +321,7 @@ const showsRoute = createRoute({
     crumbs: [{ label: "Shows", link: linkOptions({ to: "/shows" }) }],
   }),
   loader: () => {
-    queryClient.prefetchQuery(
+    prefetch(
       queryApi.queryOptions("get", "/api/local_shows", () => ({
         params: {
           query: {
@@ -321,6 +339,7 @@ const showRoute = createRoute({
   getParentRoute: () => pageRoute,
   path: "shows/$id",
   component: ShowPage,
+  ...detailPendingOptions,
   staticData: { backdrop: true },
   validateSearch: validateSeasonParams,
   beforeLoad: ({ params, search }) => ({
@@ -343,13 +362,14 @@ const showRoute = createRoute({
   }),
   loader: async ({ params, deps, location }) => {
     // Blocking: head needs the title/plot. The page reads the same cache entry.
-    const show = await queryClient.ensureQueryData(
-      showOpts(params.id, deps.provider)(),
-    );
-    queryClient.prefetchQuery(capabilitiesOpts()());
+    const show = await queryClient.query({
+      ...showOpts(params.id, deps.provider)(),
+      staleTime: "static",
+    });
+    prefetch(capabilitiesOpts()());
     const season = (location.search as SeasonParams).season;
     if (season !== undefined) {
-      queryClient.prefetchQuery(seasonOpts(params.id, season, deps.provider)());
+      prefetch(seasonOpts(params.id, season, deps.provider)());
     }
     return { title: show.title, description: show.plot ?? "" };
   },
@@ -407,12 +427,18 @@ const episodeRoute = createRoute({
   loaderDeps: ({ search }) => ({ provider: search.provider }),
   loader: async ({ params, deps }) => {
     // Blocking: head needs the episode title/number
-    const episode = await queryClient.ensureQueryData(
-      episodeOpts(params.id, +params.season, +params.episode, deps.provider)(),
-    );
-    queryClient.prefetchQuery(showOpts(params.id, deps.provider)());
+    const episode = await queryClient.query({
+      ...episodeOpts(
+        params.id,
+        +params.season,
+        +params.episode,
+        deps.provider,
+      )(),
+      staleTime: "static",
+    });
+    prefetch(showOpts(params.id, deps.provider)());
     if (episode.provider === "local") {
-      queryClient.prefetchQuery(byContentOpts("show", +episode.provider_id)());
+      prefetch(byContentOpts("show", +episode.provider_id)());
     }
     return {
       title: episode.title,
@@ -438,7 +464,7 @@ const listsRoute = createRoute({
     crumbs: [{ label: "Lists", link: linkOptions({ to: "/lists" }) }],
   }),
   loader: () => {
-    queryClient.prefetchQuery(allListsOpts()());
+    prefetch(allListsOpts()());
   },
   head: () =>
     metaHead("Lists", "Your watchlist, saved items, and custom lists."),
@@ -459,10 +485,13 @@ const listRoute = createRoute({
   }),
   loader: async ({ params }) => {
     // Blocking: head needs the list name
-    const list = await queryClient.ensureQueryData(listOpts(+params.id)());
-    queryClient.prefetchQuery(listItemsOpts(+params.id)());
+    const list = await queryClient.query({
+      ...listOpts(+params.id)(),
+      staleTime: "static",
+    });
+    prefetch(listItemsOpts(+params.id)());
     // Needed to tell system lists apart from custom ones
-    queryClient.prefetchQuery(allListsOpts()());
+    prefetch(allListsOpts()());
     return { title: list.name, description: list.description ?? "" };
   },
   head: ({ loaderData }) =>
@@ -494,9 +523,7 @@ const serverSettingsRoute = createRoute({
   path: "/settings",
   component: GeneralSettingsPage,
   loader: () => {
-    queryClient.prefetchQuery(
-      queryApi.queryOptions("get", "/api/configuration")(),
-    );
+    prefetch(queryApi.queryOptions("get", "/api/configuration")());
   },
   head: () => metaHead("Settings", "Configure your media server."),
 });
@@ -506,7 +533,7 @@ const resourcesSettingsRoute = createRoute({
   path: "settings/resources",
   component: ResourcesPage,
   loader: () => {
-    queryClient.prefetchQuery(queryApi.queryOptions("get", "/api/resources")());
+    prefetch(queryApi.queryOptions("get", "/api/resources")());
   },
   head: () => metaHead("Resources", "Resource usage."),
 });
@@ -526,7 +553,7 @@ const searchRoute = createRoute({
   loaderDeps: ({ search }) => ({ search: search.search }),
   loader: ({ deps }) => {
     if (deps.search) {
-      queryClient.prefetchQuery(searchContentOpts(deps.search)());
+      prefetch(searchContentOpts(deps.search)());
     }
     return { search: deps.search };
   },
@@ -563,18 +590,10 @@ const homeRoute = createRoute({
   path: "/",
   component: Home,
   loader: () => {
-    queryClient.prefetchQuery(
-      queryApi.queryOptions("get", "/api/search/trending_shows")(),
-    );
-    queryClient.prefetchQuery(
-      queryApi.queryOptions("get", "/api/search/trending_movies")(),
-    );
-    queryClient.prefetchQuery(
-      queryApi.queryOptions("get", "/api/history/suggest/shows")(),
-    );
-    queryClient.prefetchQuery(
-      queryApi.queryOptions("get", "/api/history/suggest/movies")(),
-    );
+    prefetch(queryApi.queryOptions("get", "/api/search/trending_shows")());
+    prefetch(queryApi.queryOptions("get", "/api/search/trending_movies")());
+    prefetch(queryApi.queryOptions("get", "/api/history/suggest/shows")());
+    prefetch(queryApi.queryOptions("get", "/api/history/suggest/movies")());
   },
   head: () =>
     metaHead("", "Continue watching and discover new movies and shows."),
@@ -585,31 +604,41 @@ const watchShow = createRoute({
   path: "shows/$id/$season/$episode/watch",
   component: WatchShow,
   validateSearch: validateWatchParams,
-  loader: async ({ params }) => {
-    // Watch pages always use the local provider.
-    const episode = await queryClient.ensureQueryData(
-      episodeOpts(params.id, +params.season, +params.episode, "local")(),
-    );
-    queryClient.prefetchQuery(showOpts(params.id, "local")());
-    if (episode.provider === "local") {
-      queryClient.prefetchQuery(byContentOpts("show", +episode.provider_id)());
-    }
-    // Prefetch the next episode so it is ready when the current one ends.
-    queryClient.prefetchQuery(
-      episodeOpts(params.id, +params.season, +params.episode + 1, "local")(),
-    );
-    return {
-      title: episode.title,
-      season: episode.season_number,
-      number: episode.number,
-    };
+  loader: {
+    staleReloadMode: "blocking",
+    handler: async ({ params }) => {
+      const { id } = params;
+      const season = +params.season;
+      const number = +params.episode;
+      const episodeAndVideos = queryClient
+        .query(episodeOpts(id, season, number, "local")())
+        .then(async (episode) => ({
+          episode,
+          videos: await queryClient.query(
+            byContentOpts("show", +episode.provider_id)(),
+          ),
+        }));
+      const [{ episode, videos }, show, seasonData] = await Promise.all([
+        episodeAndVideos,
+        queryClient
+          .query({ ...showOpts(id, "local")(), retry: false })
+          .catch(() => undefined),
+        queryClient
+          .query({ ...seasonOpts(id, season, "local")(), retry: false })
+          .catch(() => undefined),
+      ]);
+      const nextEpisode = seasonData?.episodes.find(
+        (candidate) => candidate.number === number + 1,
+      );
+      return { episode, videos, show, nextEpisode };
+    },
   },
   head: ({ loaderData }) =>
     metaHead(
       loaderData
-        ? `Watch ${loaderData.title} (S${loaderData.season}E${loaderData.number})`
+        ? `Watch ${loaderData.episode.title} (S${loaderData.episode.season_number}E${loaderData.episode.number})`
         : "Watch",
-      loaderData ? `Now playing ${loaderData.title}.` : "Now playing",
+      loaderData ? `Now playing ${loaderData.episode.title}.` : "Now playing",
     ),
 });
 
@@ -618,18 +647,20 @@ const watchMovie = createRoute({
   path: "movies/$id/watch",
   component: WatchMovie,
   validateSearch: validateWatchParams,
-  loader: async ({ params }) => {
-    // Watch pages always use the local provider.
-    const movie = await queryClient.ensureQueryData(
-      movieOpts(params.id, "local")(),
-    );
-    queryClient.prefetchQuery(byContentOpts("movie", +params.id)());
-    return { title: movie.title };
+  loader: {
+    staleReloadMode: "blocking",
+    handler: async ({ params }) => {
+      const [movie, videos] = await Promise.all([
+        queryClient.query(movieOpts(params.id, "local")()),
+        queryClient.query(byContentOpts("movie", +params.id)()),
+      ]);
+      return { movie, videos };
+    },
   },
   head: ({ loaderData }) =>
     metaHead(
-      loaderData ? `Watch ${loaderData.title}` : "Watch",
-      loaderData ? `Now playing ${loaderData.title}.` : "Now playing",
+      loaderData ? `Watch ${loaderData.movie.title}` : "Watch",
+      loaderData ? `Now playing ${loaderData.movie.title}.` : "Now playing",
     ),
 });
 

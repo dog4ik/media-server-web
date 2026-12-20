@@ -1,6 +1,6 @@
+import Menu from "@lucide/solid/icons/menu";
 import { Link, useRouterState } from "@tanstack/solid-router";
 import { clsx } from "clsx";
-import Menu from "lucide-solid/icons/menu";
 import { createSignal, For } from "solid-js";
 import { Button } from "@/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/ui/sheet";

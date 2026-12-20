@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/solid-query";
-import { ErrorBoundary, Show, Suspense } from "solid-js";
+import { Errored, Loading, onCleanup, Show } from "solid-js";
 import { errorBoundaryFallback } from "@/components/Error";
 import {
   BitTorrentClient,
@@ -11,9 +11,12 @@ import { TorrentProvider, TorrentStateManager } from "@/context/TorrentContext";
 export default function Torrent() {
   let [{ serverStatus }] = useServerStatus();
 
+  onCleanup(() => serverStatus.unsubscribeTorrents());
+
   let torrentState = useQuery(() => ({
-    queryFn: async () => {
-      let sessionState = await serverStatus.subscribeTorrents();
+    queryFn: async ({ signal }) => {
+      let sessionState = await serverStatus.subscribeTorrents(signal);
+      signal.throwIfAborted();
       let manager = new TorrentStateManager(sessionState);
       manager.setTorrentHandler(serverStatus);
       return manager;
@@ -22,21 +25,22 @@ export default function Torrent() {
     refetchOnReconnect: false,
     queryKey: ["torrent_state"],
     retry: false,
+    gcTime: 0,
   }));
 
   return (
-    <ErrorBoundary
+    <Errored
       fallback={errorBoundaryFallback("Failed to load bittorrent client")}
     >
-      <Suspense fallback={<BittorrentClientSkeleton />}>
-        <Show when={torrentState.data}>
+      <Loading fallback={<BittorrentClientSkeleton />}>
+        <Show when={torrentState.data} keyed>
           {(state) => (
-            <TorrentProvider sessionState={state()}>
+            <TorrentProvider sessionState={state}>
               <BitTorrentClient />
             </TorrentProvider>
           )}
         </Show>
-      </Suspense>
-    </ErrorBoundary>
+      </Loading>
+    </Errored>
   );
 }

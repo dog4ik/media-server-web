@@ -1,7 +1,7 @@
-import Download from "lucide-solid/icons/download";
-import LoaderCircle from "lucide-solid/icons/loader-circle";
-import Upload from "lucide-solid/icons/upload";
-import { Show, Suspense } from "solid-js";
+import Download from "@lucide/solid/icons/download";
+import LoaderCircle from "@lucide/solid/icons/loader-circle";
+import Upload from "@lucide/solid/icons/upload";
+import { Loading, Show } from "solid-js";
 import { MenuRow } from "@/components/ContextMenu/Menu";
 import MoreButton from "@/components/ContextMenu/MoreButton";
 import {
@@ -52,18 +52,15 @@ export function ListHeader(props: Props) {
   );
 
   function handleExport() {
-    exportList.mutate(
-      { params: { path: { id: props.listId } } },
-      {
-        onSuccess: (items) => {
-          // Match the file name the server suggests in its Content-Disposition header
-          downloadJson(
-            items,
-            `exported_list_${props.list?.name ?? props.listId}.json`,
-          );
-        },
-        onError: () => notify("Failed to export the list"),
+    exportList.mutate({ params: { path: { id: props.listId } } }).then(
+      (items) => {
+        // Match the file name the server suggests in its Content-Disposition header
+        downloadJson(
+          items,
+          `exported_list_${props.list?.name ?? props.listId}.json`,
+        );
       },
+      () => notify("Failed to export the list"),
     );
   }
 
@@ -75,19 +72,18 @@ export function ListHeader(props: Props) {
       notify("Selected file is not valid JSON");
       return;
     }
-    importList.mutate(
-      { params: { path: { id: props.listId } }, body: items },
-      {
-        onSuccess: ({ count }) =>
+    importList
+      .mutate({ params: { path: { id: props.listId } }, body: items })
+      .then(
+        ({ count }) =>
           notify(`Imported ${count} ${count === 1 ? "item" : "items"}`),
-        onError: () => notify("Failed to import the list"),
-      },
-    );
+        () => notify("Failed to import the list"),
+      );
   }
 
   return (
     <div class="flex items-start justify-between gap-4 px-2 py-4 sm:px-8">
-      <Suspense fallback={<ListHeaderSkeleton />}>
+      <Loading fallback={<ListHeaderSkeleton />}>
         <div class="min-w-0">
           <h1 class="truncate text-2xl text-white">{props.list?.name}</h1>
           <Show when={props.list?.description}>
@@ -101,7 +97,7 @@ export function ListHeader(props: Props) {
             {props.list?.size} {props.list?.size === 1 ? "item" : "items"}
           </p>
         </div>
-      </Suspense>
+      </Loading>
       <div class="flex shrink-0 items-center gap-2">
         <input
           type="file"

@@ -1,7 +1,7 @@
+import BookCheck from "@lucide/solid/icons/book-check";
+import Check from "@lucide/solid/icons/check";
+import Heart from "@lucide/solid/icons/heart";
 import { Link, type LinkOptions } from "@tanstack/solid-router";
-import BookCheck from "lucide-solid/icons/book-check";
-import Check from "lucide-solid/icons/check";
-import Heart from "lucide-solid/icons/heart";
 import { Show } from "solid-js";
 import { Button } from "@/ui/button";
 import type { Schemas } from "@/utils/serverApi";

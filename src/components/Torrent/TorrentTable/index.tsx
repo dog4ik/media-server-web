@@ -1,20 +1,33 @@
 import type { DropdownMenuTriggerProps } from "@kobalte/core/dropdown-menu";
 import type { SelectTriggerProps } from "@kobalte/core/select";
-import type { ColumnDef } from "@tanstack/solid-table";
-import { flexRender } from "@tanstack/solid-table";
+import Ellipsis from "@lucide/solid/icons/ellipsis";
+import Eye from "@lucide/solid/icons/eye";
+import Funnel from "@lucide/solid/icons/funnel";
+import Pause from "@lucide/solid/icons/pause";
+import Play from "@lucide/solid/icons/play";
+import RefreshCw from "@lucide/solid/icons/refresh-cw";
+import Trash from "@lucide/solid/icons/trash";
 import clsx from "clsx";
-import Ellipsis from "lucide-solid/icons/ellipsis";
-import Eye from "lucide-solid/icons/eye";
-import Funnel from "lucide-solid/icons/funnel";
-import Pause from "lucide-solid/icons/pause";
-import Play from "lucide-solid/icons/play";
-import RefreshCw from "lucide-solid/icons/refresh-cw";
-import Trash from "lucide-solid/icons/trash";
 import { createMemo, For, onCleanup, Show } from "solid-js";
 import {
   type ExtendedTorrentState,
   useTorrentContext,
 } from "@/context/TorrentContext";
+import {
+  type ColumnDef,
+  columnFilteringFeature,
+  columnVisibilityFeature,
+  createExpandedRowModel,
+  createFilteredRowModel,
+  createSortedRowModel,
+  filterFns,
+  flexRender,
+  rowExpandingFeature,
+  rowSelectionFeature,
+  rowSortingFeature,
+  sortFns,
+  tableFeatures,
+} from "@/lib/solidTable";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import {
@@ -49,6 +62,19 @@ import { AddTorrentModal } from "../AddTorrentModal";
 import { TableColumnHeader } from "./ColumnHeader";
 import { PaginationFooter } from "./TableFooter";
 
+export const torrentFeatures = tableFeatures({
+  columnVisibilityFeature,
+  rowSortingFeature,
+  rowSelectionFeature,
+  columnFilteringFeature,
+  rowExpandingFeature,
+  sortFns,
+  filterFns,
+  sortedRowModel: createSortedRowModel(),
+  filteredRowModel: createFilteredRowModel(),
+  expandedRowModel: createExpandedRowModel(),
+});
+
 export const ICON_SIZE = 15;
 
 function filteredStatusList() {
@@ -66,7 +92,10 @@ function filteredStatusList() {
   }));
 }
 
-export const TORRENT_TABLE_COLUMNS: ColumnDef<ExtendedTorrentState>[] = [
+export const TORRENT_TABLE_COLUMNS: ColumnDef<
+  typeof torrentFeatures,
+  ExtendedTorrentState
+>[] = [
   {
     accessorKey: "name",
     header: (props) => (
@@ -120,8 +149,8 @@ export const TORRENT_TABLE_COLUMNS: ColumnDef<ExtendedTorrentState>[] = [
     ),
   },
   {
-    accessorKey: "status",
     id: "status",
+    accessorFn: (torrent) => torrent.state.type,
     header: (props) => (
       <TableColumnHeader column={props.column} title="Status" />
     ),
@@ -422,7 +451,7 @@ export function TorrentTable() {
             fallback={
               <TableRow>
                 <TableCell
-                  colSpan={TORRENT_TABLE_COLUMNS.length}
+                  colspan={TORRENT_TABLE_COLUMNS.length}
                   class="h-24 text-center"
                 >
                   No torrents
@@ -434,9 +463,12 @@ export function TorrentTable() {
               {(row) => (
                 <TableRow
                   onClick={() => {
-                    table.resetRowSelection();
-                    row.toggleSelected();
-                    row.toggleExpanded(true);
+                    table.setRowSelection(
+                      row.getIsSelected() ? {} : { [row.id]: true },
+                    );
+                    table.setExpanded(
+                      row.getIsExpanded() ? {} : { [row.id]: true },
+                    );
                   }}
                   data-state={row.getIsSelected() && "selected"}
                 >

@@ -1,12 +1,12 @@
+import Activity from "@lucide/solid/icons/activity";
+import Palette from "@lucide/solid/icons/palette";
+import Settings2 from "@lucide/solid/icons/settings-2";
 import {
   Link,
   type LinkOptions,
   linkOptions,
   useRouterState,
 } from "@tanstack/solid-router";
-import Activity from "lucide-solid/icons/activity";
-import Palette from "lucide-solid/icons/palette";
-import Settings2 from "lucide-solid/icons/settings-2";
 import type { Component } from "solid-js";
 import { createEffect, createSignal, For, type ParentProps } from "solid-js";
 
@@ -48,8 +48,7 @@ export function SettingsLayout(props: ParentProps) {
     );
   };
 
-  createEffect(() => {
-    let idx = activeIndex();
+  createEffect(activeIndex, (idx) => {
     let tab = tabRefs[idx];
     if (!tab || !navRef) return;
     let navLeft = navRef.getBoundingClientRect().left;

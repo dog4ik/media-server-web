@@ -1,5 +1,5 @@
+import Play from "@lucide/solid/icons/play";
 import { Link, type LinkOptions } from "@tanstack/solid-router";
-import Play from "lucide-solid/icons/play";
 
 type Props = {
   link: LinkOptions;
@@ -14,7 +14,7 @@ export default function PlayButton(props: Props) {
   return (
     <Link
       preload={false}
-      classList={{
+      class={{
         "flex gap-2 items-center p-2 justify-center rounded-md": true,
         "bg-green-500": props.canPlay?.combined?.supported === true,
         "bg-red-500": props.canPlay?.combined?.supported === false,

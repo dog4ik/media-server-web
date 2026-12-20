@@ -1,6 +1,5 @@
-import TriangleAlert from "lucide-solid/icons/triangle-alert";
-import { createSignal, Show } from "solid-js";
-import { createStore } from "solid-js/store";
+import TriangleAlert from "@lucide/solid/icons/triangle-exclamation-point";
+import { createMemo, createStore, latest, Show } from "solid-js";
 import { Alert, AlertDescription, AlertTitle } from "@/ui/alert";
 import { Button } from "@/ui/button";
 import type { Video } from "@/utils/library";
@@ -27,25 +26,23 @@ function stringCodec<T extends string | { other: string }>(codec?: T) {
 }
 
 export function TranscodeModal(props: Props) {
-  let [transcodePayload, setTranscodePayload] = createStore({
+  let [transcodePayload, setTranscodePayload] = createStore(() => ({
     resolution: props.video.defaultVideo()?.resolution,
     audio_codec: props.video.defaultAudio()?.codec,
     audio_track: undefined,
     video_codec: props.video.defaultVideo()?.codec,
-  });
+  }));
 
   function onChange<T extends keyof typeof transcodePayload>(
     key: T,
     value: (typeof transcodePayload)[T],
   ) {
-    setTranscodePayload(key, value);
-    checkCompatibility().then((r) => setWillPlay(r));
+    setTranscodePayload((draft) => {
+      Object.assign(draft, { [key]: value });
+    });
   }
 
-  let [willPlay, setWillPlay] =
-    createSignal<Awaited<ReturnType<typeof canPlayAfterTranscode>>>();
-
-  let checkCompatibility = async () => {
+  const compatibility = createMemo(() => {
     let audioConfig = () => {
       if (transcodePayload.audio_codec) {
         return { audioCodec: transcodePayload.audio_codec };
@@ -65,9 +62,9 @@ export function TranscodeModal(props: Props) {
         };
       }
     };
-    return await canPlayAfterTranscode(videoConfig(), audioConfig());
-  };
-  checkCompatibility().then((r) => setWillPlay(r));
+    return canPlayAfterTranscode(videoConfig(), audioConfig());
+  });
+  const willPlay = () => latest(compatibility);
 
   let redundancy = () => {
     for (const variant of props.video.details.variants) {

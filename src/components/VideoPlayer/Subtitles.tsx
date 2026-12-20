@@ -7,12 +7,13 @@ type Props = {
 };
 
 export default function Subtitles(props: Props) {
-  let [{ fetchedSubtitles, tracks }] = useTracksSelection();
+  let [{ subtitleText, tracks }] = useTracksSelection();
   let subs = createMemo(() => {
-    if (fetchedSubtitles.isSuccess && fetchedSubtitles.data) {
+    const text = subtitleText();
+    if (text) {
       let subs = new Subtitle();
       try {
-        subs.parse(fetchedSubtitles.data);
+        subs.parse(text);
       } catch {}
       return subs;
     }

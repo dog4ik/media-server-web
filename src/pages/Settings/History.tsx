@@ -1,13 +1,12 @@
+import X from "@lucide/solid/icons/x";
 import { useInfiniteQuery } from "@tanstack/solid-query";
 import { Link } from "@tanstack/solid-router";
-import X from "lucide-solid/icons/x";
 import {
   createMemo,
-  ErrorBoundary,
+  Errored,
   For,
   Match,
-  onCleanup,
-  onMount,
+  onSettled,
   Show,
   Switch,
 } from "solid-js";
@@ -204,7 +203,7 @@ export default function History() {
 
   const allHistory = () => history.data?.pages.flatMap((p) => p.data) ?? [];
 
-  onMount(() => {
+  onSettled(() => {
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (
@@ -218,7 +217,7 @@ export default function History() {
       { threshold: 0 },
     );
     observer.observe(observable);
-    onCleanup(() => observer.disconnect());
+    return () => observer.disconnect();
   });
 
   function handleRemove(id: number) {
@@ -234,7 +233,7 @@ export default function History() {
   }
 
   return (
-    <ErrorBoundary fallback={errorBoundaryFallback("Failed to load history")}>
+    <Errored fallback={errorBoundaryFallback("Failed to load history")}>
       <div class="max-w-5xl space-y-4">
         <For each={allHistory()}>
           {(entry) => (
@@ -259,6 +258,6 @@ export default function History() {
         </div>
       </Show>
       <div class="min-h-1" ref={observable} />
-    </ErrorBoundary>
+    </Errored>
   );
 }

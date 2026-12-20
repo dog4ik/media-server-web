@@ -1,11 +1,11 @@
+import Download from "@lucide/solid/icons/download";
 import { getRouteApi, linkOptions } from "@tanstack/solid-router";
-import Download from "lucide-solid/icons/download";
 import {
   createEffect,
   createSignal,
+  Loading,
   Match,
   Show,
-  Suspense,
   Switch,
 } from "solid-js";
 import { ActorSection } from "@/components/Cast/ActorSection";
@@ -20,7 +20,7 @@ import {
 import { ExternalLocalIdButtons } from "@/components/ExternalLocalIdButtons";
 import DownloadTorrentModal from "@/components/modals/TorrentDownload";
 import Icon from "@/components/ui/Icon";
-import { HoverArea, setBackdrop } from "@/context/BackdropContext";
+import { HoverArea, useBackdropContext } from "@/context/BackdropContext";
 import { movieListItems } from "@/lib/lists";
 import * as torrentQuery from "@/lib/torrentQuery";
 import { extendMovie, posterList, Video } from "@/utils/library";
@@ -32,7 +32,7 @@ export default function Movie() {
   let search = route.useSearch();
   let params = route.useParams();
   let [downloadModal, setDownloadModal] = createSignal(false);
-  let [selectedVideo, setSelectedVideo] = createSignal<VideoSelection>();
+  let [videoSelection, setSelectedVideo] = createSignal<VideoSelection>();
 
   let movie = queryApi.useQuery(
     "get",
@@ -46,17 +46,18 @@ export default function Movie() {
     () => ({ select: extendMovie }),
   );
 
+  const [, { changeBackdrop }] = useBackdropContext();
   createEffect(() => {
-    if (movie.data) {
-      let localImage =
-        movie.data?.provider === "local"
-          ? fullUrl("/api/movie/{id}/backdrop", {
-              path: { id: +movie.data?.provider_id },
-            })
-          : undefined;
-      setBackdrop([localImage, movie.data?.backdrop ?? undefined]);
-    }
-  });
+    const data = movie.latest();
+    if (!data) return [];
+    const localImage =
+      data.provider === "local"
+        ? fullUrl("/api/movie/{id}/backdrop", {
+            path: { id: +data.provider_id },
+          })
+        : undefined;
+    return [localImage, data.backdrop ?? undefined];
+  }, changeBackdrop);
 
   let videos = queryApi.useQuery(
     "get",
@@ -69,20 +70,31 @@ export default function Movie() {
         },
       },
     }),
-    () => ({
-      select: (videos) => videos.map((v) => new Video(v)),
-      enabled: movie.latest()?.local?.id !== undefined,
-    }),
+    () => {
+      const hasLocalMovie = movie.latest()?.local?.id !== undefined;
+      return {
+        select: (videos) => videos.map((v) => new Video(v)),
+        enabled: hasLocalMovie,
+        placeholderData: hasLocalMovie ? undefined : [],
+      };
+    },
   );
 
-  createEffect(() => {
-    let firstVideo = videos.data?.at(0);
-    if (firstVideo) {
-      setSelectedVideo({ video_id: firstVideo.details.id });
-    }
-  });
-
-  let video = () => videos.latest()?.at(0);
+  const selectedVideo = () => {
+    const items = videos.latest();
+    const selected = videoSelection();
+    const video =
+      selected && items?.find((item) => item.details.id === selected.video_id);
+    if (video) return selected;
+    const first = items?.at(0);
+    return first ? { video_id: first.details.id } : undefined;
+  };
+  const video = () => {
+    const selected = selectedVideo();
+    return videos
+      .latest()
+      ?.find((item) => item.details.id === selected?.video_id);
+  };
 
   let watchUrl = () => {
     let selection = selectedVideo();
@@ -203,11 +215,11 @@ export default function Movie() {
             )}
           </Match>
         </Switch>
-        <Suspense>
+        <Loading>
           <Show when={movie.data?.cast?.length ? movie.data?.cast : undefined}>
             {(cast) => <ActorSection actors={cast()} />}
           </Show>
-        </Suspense>
+        </Loading>
       </div>
     </>
   );

@@ -1,10 +1,10 @@
 import {
   createContext,
   createSignal,
+  createStore,
   onCleanup,
   type ParentProps,
 } from "solid-js";
-import { createStore, produce } from "solid-js/store";
 import { useRequiredContext } from "@/lib/context";
 import { queryApi } from "@/utils/queryApi";
 import { type Schemas, server } from "@/utils/serverApi";
@@ -104,16 +104,14 @@ function createSettingsContext() {
     // snapshot was taken. If the user changed a key again during the save,
     // its current value will differ from the snapshot and we leave it alone
     // so the next debounced save picks it up.
-    setChangedSettings(
-      produce((s) => {
-        for (const [key, snapshotValue] of Object.entries(snapshot)) {
-          let k = key as keyof typeof s;
-          if (cmp(s[k], snapshotValue)) {
-            delete s[k];
-          }
+    setChangedSettings((s) => {
+      for (const [key, snapshotValue] of Object.entries(snapshot)) {
+        let k = key as keyof typeof s;
+        if (cmp(s[k], snapshotValue)) {
+          delete s[k];
         }
-      }),
-    );
+      }
+    });
 
     setSaveStatus("saved");
     setTimeout(() => setSaveStatus("idle"), 2000);
@@ -127,21 +125,21 @@ function createSettingsContext() {
     let defaultValue = remoteSettings.data?.[key].default_value;
 
     if (value === null && configValue !== null) {
-      setChangedSettings(key, null);
+      setChangedSettings((draft) => {
+        draft[key] = null;
+      });
     } else if (cmp(configValue, value)) {
-      setChangedSettings(
-        produce((s) => {
-          delete s[key];
-        }),
-      );
+      setChangedSettings((s) => {
+        delete s[key];
+      });
     } else if (configValue === null && cmp(defaultValue, value)) {
-      setChangedSettings(
-        produce((s) => {
-          delete s[key];
-        }),
-      );
+      setChangedSettings((s) => {
+        delete s[key];
+      });
     } else {
-      setChangedSettings(key, value);
+      setChangedSettings((draft) => {
+        draft[key] = value;
+      });
     }
 
     clearTimeout(saveTimer);
@@ -158,9 +156,5 @@ function createSettingsContext() {
 
 export default function SettingsProvider(props: ParentProps) {
   let context = createSettingsContext();
-  return (
-    <SettingsContext.Provider value={context}>
-      {props.children}
-    </SettingsContext.Provider>
-  );
+  return <SettingsContext value={context}>{props.children}</SettingsContext>;
 }

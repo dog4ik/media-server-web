@@ -1,4 +1,4 @@
-import { ErrorBoundary, For, Suspense } from "solid-js";
+import { Errored, For, Loading, Repeat } from "solid-js";
 import { ShowCard, ShowCardSkeleton } from "@/components/Cards/ShowCard";
 import { ElementsGrid } from "@/components/ElementsGrid";
 import { ApplicationErrorBoundary, ErrorComponent } from "@/components/Error";
@@ -15,7 +15,7 @@ function TrendingShows() {
       <ApplicationErrorBoundary
         fallback={(err, reset) => (
           <ErrorComponent
-            err={err}
+            err={err()}
             context="Failed to fetch treding shows"
             reset={() => {
               trendingShows.refetch();
@@ -24,12 +24,10 @@ function TrendingShows() {
           />
         )}
       >
-        <Suspense
+        <Loading
           fallback={
             <ElementsGrid elementSize={200}>
-              {[...Array(20)].map(() => (
-                <ShowCardSkeleton />
-              ))}
+              <Repeat count={20}>{(_) => <ShowCardSkeleton />}</Repeat>
             </ElementsGrid>
           }
         >
@@ -38,7 +36,7 @@ function TrendingShows() {
               {(show) => <ShowCard show={show} />}
             </For>
           </ElementsGrid>
-        </Suspense>
+        </Loading>
       </ApplicationErrorBoundary>
     </>
   );
@@ -57,10 +55,10 @@ function TrendingMovies() {
   return (
     <>
       <p class="my-8 text-3xl">Trending movies</p>
-      <ErrorBoundary
+      <Errored
         fallback={(err, reset) => (
           <ErrorComponent
-            err={err}
+            err={err()}
             context="trending movies"
             reset={() => {
               reset();
@@ -69,12 +67,10 @@ function TrendingMovies() {
           />
         )}
       >
-        <Suspense
+        <Loading
           fallback={
             <ElementsGrid elementSize={200}>
-              {[...Array(20)].map(() => (
-                <ShowCardSkeleton />
-              ))}
+              <Repeat count={20}>{(_) => <ShowCardSkeleton />}</Repeat>
             </ElementsGrid>
           }
         >
@@ -88,22 +84,22 @@ function TrendingMovies() {
               )}
             </For>
           </ElementsGrid>
-        </Suspense>
-      </ErrorBoundary>
+        </Loading>
+      </Errored>
     </>
   );
 }
 
 export default function Home() {
   return (
-    <ErrorBoundary
-      fallback={(err, reset) => <ErrorComponent err={err} reset={reset} />}
+    <Errored
+      fallback={(err, reset) => <ErrorComponent err={err()} reset={reset} />}
     >
       <div class="p-2">
         <ContinueWatchingSection />
         <TrendingShows />
         <TrendingMovies />
       </div>
-    </ErrorBoundary>
+    </Errored>
   );
 }

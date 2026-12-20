@@ -5,45 +5,42 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "preview": "bun run build && vite preview",
     "build": "tsc && vite build",
-    "test": "npx vitest",
-    "openapi": "openapi-typescript http://localhost:6970/api-docs/openapi.json -o server-types.d.ts -t"
+    "test": "bunx vitest",
+    "openapi": "npm exec --yes --package=openapi-typescript@7.13.0 --package=typescript@5.9.3 -- openapi-typescript http://localhost:6970/api-docs/openapi.json -o server-types.d.ts -t"
   },
   "dependencies": {
-    "@kobalte/core": "0.13.11",
-    "@tanstack/solid-query": "5.100.9",
-    "@tanstack/solid-query-devtools": "5.100.9",
-    "@tanstack/solid-router": "1.169.1",
-    "@tanstack/solid-router-devtools": "1.166.13",
-    "@tanstack/solid-table": "8.21.3",
+    "@kobalte/core": "2.1.1",
+    "@lucide/solid": "1.92.0",
+    "@solidjs/web": "2.0.5",
+    "@tanstack/solid-query": "6.0.0-rc.6",
+    "@tanstack/solid-query-devtools": "6.0.0-rc.6",
+    "@tanstack/solid-router": "2.0.0-rc.12",
+    "@tanstack/solid-router-devtools": "2.0.0-rc.9",
+    "@tanstack/table-core": "9.3.1",
     "clsx": "2.1.1",
     "cva": "1.0.0-beta.8",
-    "hls.js": "1.6.16",
-    "lucide-solid": "1.14.0",
+    "hls.js": "1.7.5",
     "openapi-fetch": "0.17.0",
-    "pino": "10.3.1",
-    "solid-js": "1.9.12",
-    "tailwind-merge": "3.5.0",
-    "tailwindcss": "4.2.4",
+    "pino": "10.4.0",
+    "solid-js": "2.0.5",
+    "tailwind-merge": "3.7.3",
+    "tailwindcss": "4.3.5",
     "tailwindcss-animate": "1.0.7"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.5.7",
-    "@tailwindcss/vite": "4.2.4",
-    "@tanstack/router-plugin": "1.167.32",
+    "@biomejs/biome": "2.6.11",
+    "@solidjs/diagnostics": "2.0.5",
+    "@solidjs/vite-plugin": "3.0.1",
+    "@tailwindcss/vite": "4.3.5",
+    "@tanstack/router-plugin": "1.170.1",
     "@types/dom-navigation": "1.0.7",
-    "@types/node": "^25.6.0",
-    "@vitest/ui": "4.1.10",
-    "jsdom": "^30.0.1",
-    "openapi-typescript": "7.13.0",
-    "typescript": "^6.0.2",
-    "vite": "^8.1.0",
-    "vite-plugin-solid": "2.11.12",
-    "vitest": "^4.1.10"
-  },
-  "overrides": {
-    "openapi-typescript": {
-      "typescript": "$typescript"
-    }
+    "@types/node": "^26.6.12",
+    "@vitest/ui": "5.1.2",
+    "jsdom": "^31.3.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
   }
 }

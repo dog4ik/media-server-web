@@ -1,6 +1,7 @@
 import { Progress as ProgressPrimitive } from "@kobalte/core/progress";
+import type { ComponentProps, ValidComponent } from "@solidjs/web";
 import { cx } from "cva";
-import { type ComponentProps, splitProps, type ValidComponent } from "solid-js";
+import { omit } from "solid-js";
 
 export type ProgressProps<T extends ValidComponent = "div"> = ComponentProps<
   typeof ProgressPrimitive<T>
@@ -9,7 +10,7 @@ export type ProgressProps<T extends ValidComponent = "div"> = ComponentProps<
 export const Progress = <T extends ValidComponent = "div">(
   props: ProgressProps<T>,
 ) => {
-  const [, rest] = splitProps(props as ProgressProps, ["class", "children"]);
+  const rest = omit(props as ProgressProps, "class", "children");
 
   return (
     <ProgressPrimitive
@@ -34,7 +35,7 @@ export const Progress = <T extends ValidComponent = "div">(
 export type ProgressGroupProps = ComponentProps<"div">;
 
 export const ProgressGroup = (props: ProgressGroupProps) => {
-  const [, rest] = splitProps(props, ["class"]);
+  const rest = omit(props, "class");
 
   return (
     <div
@@ -51,7 +52,7 @@ export type ProgressLabelProps<T extends ValidComponent = "span"> =
 export const ProgressLabel = <T extends ValidComponent = "span">(
   props: ProgressLabelProps<T>,
 ) => {
-  const [, rest] = splitProps(props as ProgressLabelProps, ["class"]);
+  const rest = omit(props as ProgressLabelProps, "class");
 
   return (
     <ProgressPrimitive.Label
@@ -68,7 +69,7 @@ export type ProgressValueLabelProps<T extends ValidComponent = "span"> =
 export const ProgressValueLabel = <T extends ValidComponent = "span">(
   props: ProgressValueLabelProps<T>,
 ) => {
-  const [, rest] = splitProps(props as ProgressValueLabelProps, ["class"]);
+  const rest = omit(props as ProgressValueLabelProps, "class");
 
   return (
     <ProgressPrimitive.ValueLabel

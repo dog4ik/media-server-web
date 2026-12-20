@@ -1,10 +1,10 @@
 import type { DropdownMenuTriggerProps } from "@kobalte/core/dropdown-menu";
-import type { Column } from "@tanstack/solid-table";
-import ArrowDown from "lucide-solid/icons/arrow-down";
-import ArrowUp from "lucide-solid/icons/arrow-up";
-import ArrowUpDown from "lucide-solid/icons/arrow-up-down";
-import EyeOff from "lucide-solid/icons/eye-off";
-import { Match, Show, Switch, splitProps, type VoidProps } from "solid-js";
+import ArrowDown from "@lucide/solid/icons/arrow-down";
+import ArrowUp from "@lucide/solid/icons/arrow-up";
+import ArrowUpDown from "@lucide/solid/icons/arrow-up-down";
+import EyeOff from "@lucide/solid/icons/eye-off";
+import { Match, Show, Switch, type VoidProps } from "solid-js";
+import type { Column, RowData } from "@/lib/solidTable";
 import { Button } from "@/ui/button";
 import {
   DropdownMenu,
@@ -13,12 +13,22 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/ui/dropdown-menu";
-import { ICON_SIZE } from ".";
+import { ICON_SIZE, type torrentFeatures } from ".";
 
-export function TableColumnHeader<TData, TValue>(
-  props: VoidProps<{ column: Column<TData, TValue>; title: string }>,
+export function TableColumnHeader<TData extends RowData, TValue>(
+  props: VoidProps<{
+    column: Pick<
+      Column<typeof torrentFeatures, TData, TValue>,
+      | "getCanSort"
+      | "getCanHide"
+      | "getIsSorted"
+      | "toggleSorting"
+      | "toggleVisibility"
+    >;
+    title: string;
+  }>,
 ) {
-  const [local] = splitProps(props, ["column", "title"]);
+  const local = props;
   return (
     <Show
       when={local.column.getCanSort() && local.column.getCanHide()}

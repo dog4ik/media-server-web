@@ -1,21 +1,22 @@
-import FileText from "lucide-solid/icons/file-text";
-import Folder from "lucide-solid/icons/folder";
-import HardDrive from "lucide-solid/icons/hard-drive";
-import House from "lucide-solid/icons/house";
-import Video from "lucide-solid/icons/video";
+import FileText from "@lucide/solid/icons/file-text";
+import Folder from "@lucide/solid/icons/folder";
+import HardDrive from "@lucide/solid/icons/hard-drive";
+import House from "@lucide/solid/icons/house";
+import Video from "@lucide/solid/icons/video";
 import {
   createEffect,
   createMemo,
   createSignal,
   For,
+  Loading,
   Match,
+  onCleanup,
   Show,
-  Suspense,
   Switch,
 } from "solid-js";
 import { Button } from "@/ui/button";
 import { TextField, TextFieldInput } from "@/ui/textfield";
-import { queryApi } from "@/utils/queryApi";
+import { queryApi, queryClient } from "@/utils/queryApi";
 import { type Schemas, server } from "../../utils/serverApi";
 import Loader from "../Loader";
 
@@ -69,13 +70,11 @@ function EntryRow(props: EntryRowProps) {
   );
 }
 
-function makeFile(path: string): Schemas["BrowseFile"] {
-  let key = window.btoa(path);
-  return {
-    path,
-    key,
-    title: path,
-  };
+function directoryKey(path: string) {
+  const bytes = new TextEncoder().encode(path);
+  return btoa(String.fromCharCode(...bytes))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_");
 }
 
 type Props = {
@@ -86,47 +85,51 @@ type Props = {
 };
 
 export function FilePicker(props: Props) {
-  let initialPath = props.initialDir ? makeFile(props.initialDir) : undefined;
-  let [selectedDir, setSelectedDir] = createSignal<
-    Schemas["BrowseFile"] | undefined
-  >(initialPath);
-  let [lastWorkingPath, setLastWorkingPath] =
-    createSignal<Schemas["BrowseDirectory"]>();
-  let [selectedOutput, setSelectedOutput] = createSignal<
-    Schemas["BrowseFile"] | undefined
-  >(initialPath);
+  const [dirKey, setDirKey] = createSignal<string>();
+  const [outputPath, setOutputPath] = createSignal<string>();
+  const selectedDirKey = () =>
+    dirKey() ?? (props.initialDir ? directoryKey(props.initialDir) : undefined);
+  const selectedPath = () => outputPath() ?? props.initialDir;
 
-  let currentDirectory = queryApi.useQuery(
-    "get",
-    "/api/file_browser/browse/{key}",
-    () => ({ params: { path: { key: selectedDir()?.key ?? "" } } }),
-    () => ({ enabled: !!selectedDir() }),
-  );
-
-  createEffect(() => {
-    if (currentDirectory.latest()) {
-      setLastWorkingPath(currentDirectory.latest());
-    }
+  const directory = createMemo(() => {
+    const key = selectedDirKey();
+    if (!key) return undefined;
+    return queryClient
+      .fetchQuery(
+        queryApi.queryOptions("get", "/api/file_browser/browse/{key}", () => ({
+          params: { path: { key } },
+        }))(),
+      )
+      .then(
+        (data) => ({ data, error: undefined }),
+        (error: Error) => ({ data: undefined, error: error.message }),
+      );
   });
 
-  let directory = createMemo(() =>
-    currentDirectory.isSuccess ? currentDirectory.data : lastWorkingPath(),
-  );
+  let pathInputTimer: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(() => clearTimeout(pathInputTimer));
+
+  function handlePathInput(path: string) {
+    setOutputPath(path);
+    clearTimeout(pathInputTimer);
+    pathInputTimer = setTimeout(() => setDirKey(directoryKey(path)), 250);
+  }
 
   let locations = queryApi.useQuery("get", "/api/file_browser/root_dirs");
 
   function handleDirSelect(file: Schemas["BrowseFile"]) {
-    setSelectedDir(file);
-    setSelectedOutput(file);
+    clearTimeout(pathInputTimer);
+    setDirKey(file.key);
+    setOutputPath(file.path);
   }
 
   function handleFileSelect(file: Schemas["BrowseFile"]) {
-    setSelectedOutput(file);
+    clearTimeout(pathInputTimer);
+    setOutputPath(file.path);
   }
 
-  createEffect(() => {
-    const output = selectedOutput();
-    if (output) props.onChange?.(output.path);
+  createEffect(selectedPath, (path) => {
+    if (path !== undefined) props.onChange?.(path);
   });
 
   async function handleBack(currentKey: string) {
@@ -135,34 +138,29 @@ export function FilePicker(props: Props) {
         params: { path: { key: currentKey } },
       })
       .then((d) => d.data);
-    if (parent) {
-      setSelectedDir(parent);
-      setSelectedOutput(parent);
+    if (parent && selectedDirKey() === currentKey) {
+      handleDirSelect(parent);
     }
   }
 
   return (
-    <Suspense>
+    <Loading>
       <div class="bg-background w-full space-y-2 rounded-md border p-2">
         <div class="flex">
-          <TextField class="w-full">
-            <TextFieldInput
-              onInput={(e) => {
-                let value = e.currentTarget.value;
-                let file = makeFile(value);
-                setSelectedOutput(file);
-                setSelectedDir(file);
-              }}
-              value={selectedOutput()?.path ?? ""}
-            />
+          <TextField
+            class="w-full"
+            value={selectedPath() ?? ""}
+            onChange={handlePathInput}
+          >
+            <TextFieldInput />
           </TextField>
           <Show when={props.onSubmit}>
             <Button
               onClick={() => {
-                const output = selectedOutput();
-                if (output) props.onSubmit?.(output.path);
+                const path = selectedPath();
+                if (path) props.onSubmit?.(path);
               }}
-              disabled={!selectedOutput()?.path}
+              disabled={!selectedPath()}
             >
               Submit
             </Button>
@@ -228,40 +226,44 @@ export function FilePicker(props: Props) {
                 </For>
               </div>
               <div class="col-span-2 flex-col overflow-y-auto">
-                <Show when={selectedDir()}>
-                  {(prev) => (
+                <Show when={selectedDirKey()}>
+                  {(key) => (
                     <EntryRow
                       fileType="directory"
                       title="..[Back]"
-                      onClick={() => handleBack(prev().key)}
+                      onClick={() => handleBack(key())}
                     />
                   )}
                 </Show>
-                <Suspense fallback={<Loader showDelay={200} />}>
-                  <Show when={currentDirectory.isError}>
-                    <div class="flex size-full items-center justify-center">
-                      Directory is unavailable:{" "}
-                      {currentDirectory.error?.message}
-                    </div>
+                <Loading fallback={<Loader showDelay={200} />}>
+                  <Show when={directory()?.error}>
+                    {(error) => (
+                      <div class="flex size-full items-center justify-center">
+                        Directory is unavailable: {error()}
+                      </div>
+                    )}
                   </Show>
-                  <Show when={directory()}>
+                  <Show when={directory()?.data}>
                     {(dir) => (
                       <>
-                        <For each={dir().directories}>
+                        <For
+                          each={dir().directories}
+                          keyed={(entry) => entry.key}
+                        >
                           {(childDir) => (
                             <EntryRow
-                              onClick={() => handleDirSelect(childDir)}
-                              title={childDir.title}
+                              onClick={() => handleDirSelect(childDir())}
+                              title={childDir().title}
                               fileType="directory"
                             />
                           )}
                         </For>
-                        <For each={dir().files}>
+                        <For each={dir().files} keyed={(entry) => entry.key}>
                           {(childFile) => (
                             <EntryRow
                               disabled={props.disallowFiles}
-                              onClick={() => handleFileSelect(childFile)}
-                              title={childFile.title}
+                              onClick={() => handleFileSelect(childFile())}
+                              title={childFile().title}
                               fileType="file"
                             />
                           )}
@@ -269,12 +271,12 @@ export function FilePicker(props: Props) {
                       </>
                     )}
                   </Show>
-                </Suspense>
+                </Loading>
               </div>
             </div>
           )}
         </Show>
       </div>
-    </Suspense>
+    </Loading>
   );
 }

@@ -1,11 +1,12 @@
-import Clock from "lucide-solid/icons/clock";
-import FileVideo from "lucide-solid/icons/file-video";
-import HardDrive from "lucide-solid/icons/hard-drive";
-import Info from "lucide-solid/icons/info";
-import Monitor from "lucide-solid/icons/monitor";
-import Play from "lucide-solid/icons/play";
-import Subtitles from "lucide-solid/icons/subtitles";
-import Volume2 from "lucide-solid/icons/volume-2";
+import Subtitles from "@lucide/solid/icons/captions";
+import Clock from "@lucide/solid/icons/clock";
+import FileVideo from "@lucide/solid/icons/file-play";
+import HardDrive from "@lucide/solid/icons/hard-drive";
+import Info from "@lucide/solid/icons/info";
+import Monitor from "@lucide/solid/icons/monitor";
+import Play from "@lucide/solid/icons/play";
+import Volume2 from "@lucide/solid/icons/volume-2";
+import { For } from "solid-js";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/ui/card";
@@ -104,41 +105,43 @@ export default function VideoInformationSlider(props: Props) {
               </CardHeader>
               <CardContent>
                 <div class="space-y-4">
-                  {props.video.details.video_tracks.map((track, index) => (
-                    <div class="rounded-lg border p-3">
-                      <div class="mb-2 flex items-center gap-2">
-                        <Badge
-                          variant={track.is_default ? "default" : "secondary"}
-                        >
-                          Track {index + 1}
-                        </Badge>
-                        {track.is_default && (
-                          <Badge variant="outline">Default</Badge>
-                        )}
+                  <For each={props.video.details.video_tracks}>
+                    {(track, index) => (
+                      <div class="rounded-lg border p-3">
+                        <div class="mb-2 flex items-center gap-2">
+                          <Badge
+                            variant={track.is_default ? "default" : "secondary"}
+                          >
+                            Track {index() + 1}
+                          </Badge>
+                          {track.is_default && (
+                            <Badge variant="outline">Default</Badge>
+                          )}
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 text-sm">
+                          <div>
+                            <span>Codec:</span> {formatCodec(track.codec)}
+                          </div>
+                          <div>
+                            <span>Resolution:</span> {track.resolution.width}×
+                            {track.resolution.height}
+                          </div>
+                          <div>
+                            <span>Bitrate:</span> {formatBitrate(track.bitrate)}
+                          </div>
+                          <div>
+                            <span>Framerate:</span> {track.framerate} fps
+                          </div>
+                          <div>
+                            <span>Level:</span> {track.level}
+                          </div>
+                          <div>
+                            <span>Profile:</span> {track.profile_idc}
+                          </div>
+                        </div>
                       </div>
-                      <div class="grid grid-cols-2 gap-2 text-sm">
-                        <div>
-                          <span>Codec:</span> {formatCodec(track.codec)}
-                        </div>
-                        <div>
-                          <span>Resolution:</span> {track.resolution.width}×
-                          {track.resolution.height}
-                        </div>
-                        <div>
-                          <span>Bitrate:</span> {formatBitrate(track.bitrate)}
-                        </div>
-                        <div>
-                          <span>Framerate:</span> {track.framerate} fps
-                        </div>
-                        <div>
-                          <span>Level:</span> {track.level}
-                        </div>
-                        <div>
-                          <span>Profile:</span> {track.profile_idc}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
+                    )}
+                  </For>
                 </div>
               </CardContent>
             </Card>
@@ -152,41 +155,43 @@ export default function VideoInformationSlider(props: Props) {
               </CardHeader>
               <CardContent>
                 <div class="space-y-4">
-                  {props.video.details.audio_tracks.map((track, index) => (
-                    <div class="rounded-lg border p-3">
-                      <div class="mb-2 flex items-center gap-2">
-                        <Badge
-                          variant={track.is_default ? "default" : "secondary"}
-                        >
-                          Track {index + 1}
-                        </Badge>
-                        {track.is_default && (
-                          <Badge variant="outline">Default</Badge>
-                        )}
-                        {track.is_dub && <Badge variant="outline">Dub</Badge>}
-                        {track.is_hearing_impaired && (
-                          <Badge variant="outline">HI</Badge>
-                        )}
-                        {track.is_visual_impaired && (
-                          <Badge variant="outline">VI</Badge>
-                        )}
+                  <For each={props.video.details.audio_tracks}>
+                    {(track, index) => (
+                      <div class="rounded-lg border p-3">
+                        <div class="mb-2 flex items-center gap-2">
+                          <Badge
+                            variant={track.is_default ? "default" : "secondary"}
+                          >
+                            Track {index() + 1}
+                          </Badge>
+                          {track.is_default && (
+                            <Badge variant="outline">Default</Badge>
+                          )}
+                          {track.is_dub && <Badge variant="outline">Dub</Badge>}
+                          {track.is_hearing_impaired && (
+                            <Badge variant="outline">HI</Badge>
+                          )}
+                          {track.is_visual_impaired && (
+                            <Badge variant="outline">VI</Badge>
+                          )}
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 text-sm">
+                          <div>
+                            <span>Codec:</span> {formatCodec(track.codec)}
+                          </div>
+                          <div>
+                            <span>Channels:</span> {track.channels}
+                          </div>
+                          <div>
+                            <span>Sample Rate:</span> {track.sample_rate} Hz
+                          </div>
+                          <div>
+                            <span>Language:</span> {track.language || "Unknown"}
+                          </div>
+                        </div>
                       </div>
-                      <div class="grid grid-cols-2 gap-2 text-sm">
-                        <div>
-                          <span>Codec:</span> {formatCodec(track.codec)}
-                        </div>
-                        <div>
-                          <span>Channels:</span> {track.channels}
-                        </div>
-                        <div>
-                          <span>Sample Rate:</span> {track.sample_rate} Hz
-                        </div>
-                        <div>
-                          <span>Language:</span> {track.language || "Unknown"}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
+                    )}
+                  </For>
                 </div>
               </CardContent>
             </Card>
@@ -200,37 +205,39 @@ export default function VideoInformationSlider(props: Props) {
               </CardHeader>
               <CardContent>
                 <div class="space-y-4">
-                  {props.video.details.subtitle_tracks.map((track, index) => (
-                    <div class="rounded-lg border p-3">
-                      <div class="mb-2 flex items-center gap-2">
-                        <Badge
-                          variant={track.is_default ? "default" : "secondary"}
-                        >
-                          Track {index + 1}
-                        </Badge>
-                        {track.is_default && (
-                          <Badge variant="outline">Default</Badge>
-                        )}
-                        {track.is_hearing_impaired && (
-                          <Badge variant="outline">HI</Badge>
-                        )}
-                        {track.is_visual_impaired && (
-                          <Badge variant="outline">VI</Badge>
-                        )}
-                        {track.is_text_format && (
-                          <Badge variant="outline">Text</Badge>
-                        )}
-                      </div>
-                      <div class="grid grid-cols-2 gap-2 text-sm">
-                        <div>
-                          <span>Codec:</span> {track.codec}
+                  <For each={props.video.details.subtitle_tracks}>
+                    {(track, index) => (
+                      <div class="rounded-lg border p-3">
+                        <div class="mb-2 flex items-center gap-2">
+                          <Badge
+                            variant={track.is_default ? "default" : "secondary"}
+                          >
+                            Track {index() + 1}
+                          </Badge>
+                          {track.is_default && (
+                            <Badge variant="outline">Default</Badge>
+                          )}
+                          {track.is_hearing_impaired && (
+                            <Badge variant="outline">HI</Badge>
+                          )}
+                          {track.is_visual_impaired && (
+                            <Badge variant="outline">VI</Badge>
+                          )}
+                          {track.is_text_format && (
+                            <Badge variant="outline">Text</Badge>
+                          )}
                         </div>
-                        <div>
-                          <span>Language:</span> {track.language || "Unknown"}
+                        <div class="grid grid-cols-2 gap-2 text-sm">
+                          <div>
+                            <span>Codec:</span> {track.codec}
+                          </div>
+                          <div>
+                            <span>Language:</span> {track.language || "Unknown"}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    )}
+                  </For>
                 </div>
               </CardContent>
             </Card>
@@ -245,18 +252,22 @@ export default function VideoInformationSlider(props: Props) {
                 </CardHeader>
                 <CardContent>
                   <div class="space-y-2">
-                    {props.video.details.chapters.map((chapter, index) => (
-                      <div class="flex items-center justify-between rounded border p-2">
-                        <div class="flex items-center gap-3">
-                          <Badge variant="outline">{index + 1}</Badge>
-                          <span>{chapter.title || `Chapter ${index + 1}`}</span>
+                    <For each={props.video.details.chapters}>
+                      {(chapter, index) => (
+                        <div class="flex items-center justify-between rounded border p-2">
+                          <div class="flex items-center gap-3">
+                            <Badge variant="outline">{index() + 1}</Badge>
+                            <span>
+                              {chapter.title || `Chapter ${index() + 1}`}
+                            </span>
+                          </div>
+                          <div class="text-muted-foreground text-sm">
+                            {formatDuration(chapter.start)} -{" "}
+                            {formatDuration(chapter.end)}
+                          </div>
                         </div>
-                        <div class="text-muted-foreground text-sm">
-                          {formatDuration(chapter.start)} -{" "}
-                          {formatDuration(chapter.end)}
-                        </div>
-                      </div>
-                    ))}
+                      )}
+                    </For>
                   </div>
                 </CardContent>
               </Card>
@@ -272,29 +283,33 @@ export default function VideoInformationSlider(props: Props) {
                 </CardHeader>
                 <CardContent>
                   <div class="space-y-4">
-                    {props.video.details.variants.map((variant, index) => (
-                      <div class="rounded-lg border p-3">
-                        <div class="mb-2 flex items-center gap-2">
-                          <Badge variant="secondary">Variant {index + 1}</Badge>
-                          <Badge variant="outline">{variant.container}</Badge>
+                    <For each={props.video.details.variants}>
+                      {(variant, index) => (
+                        <div class="rounded-lg border p-3">
+                          <div class="mb-2 flex items-center gap-2">
+                            <Badge variant="secondary">
+                              Variant {index() + 1}
+                            </Badge>
+                            <Badge variant="outline">{variant.container}</Badge>
+                          </div>
+                          <div class="grid grid-cols-2 gap-2 text-sm">
+                            <div>
+                              <span>Duration:</span>{" "}
+                              {formatDuration(variant.duration)}
+                            </div>
+                            <div>
+                              <span>Size:</span> {formatSize(variant.size)}
+                            </div>
+                            <div class="col-span-2">
+                              <span>Path:</span>
+                              <code class="bg-muted ml-2 rounded px-2 py-1 text-xs">
+                                {variant.path}
+                              </code>
+                            </div>
+                          </div>
                         </div>
-                        <div class="grid grid-cols-2 gap-2 text-sm">
-                          <div>
-                            <span>Duration:</span>{" "}
-                            {formatDuration(variant.duration)}
-                          </div>
-                          <div>
-                            <span>Size:</span> {formatSize(variant.size)}
-                          </div>
-                          <div class="col-span-2">
-                            <span>Path:</span>
-                            <code class="bg-muted ml-2 rounded px-2 py-1 text-xs">
-                              {variant.path}
-                            </code>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
+                      )}
+                    </For>
                   </div>
                 </CardContent>
               </Card>

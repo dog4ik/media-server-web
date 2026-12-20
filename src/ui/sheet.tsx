@@ -5,10 +5,11 @@ import type {
 } from "@kobalte/core/dialog";
 import { Dialog as DialogPrimitive } from "@kobalte/core/dialog";
 import type { PolymorphicProps } from "@kobalte/core/polymorphic";
+import type { ComponentProps, ValidComponent } from "@solidjs/web";
 import type { VariantProps } from "cva";
 import { cva } from "cva";
-import type { ComponentProps, ParentProps, ValidComponent } from "solid-js";
-import { mergeProps, splitProps } from "solid-js";
+import type { ParentProps } from "solid-js";
+import { merge, omit } from "solid-js";
 import { cn } from "@/lib/cn";
 
 export const Sheet = DialogPrimitive;
@@ -41,12 +42,14 @@ type sheetContentProps<T extends ValidComponent = "div"> = ParentProps<
 export const SheetContent = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, sheetContentProps<T>>,
 ) => {
-  const merge = mergeProps<sheetContentProps<T>[]>({ side: "right" }, props);
-  const [local, rest] = splitProps(merge as sheetContentProps, [
+  const mergedProps = merge<sheetContentProps<T>[]>({ side: "right" }, props);
+  const local = mergedProps as sheetContentProps;
+  const rest = omit(
+    mergedProps as sheetContentProps,
     "class",
     "children",
     "side",
-  ]);
+  );
 
   return (
     <DialogPrimitive.Portal>
@@ -89,7 +92,8 @@ type sheetTitleProps<T extends ValidComponent = "h2"> = DialogTitleProps<T> & {
 export const SheetTitle = <T extends ValidComponent = "h2">(
   props: PolymorphicProps<T, sheetTitleProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as sheetTitleProps, ["class"]);
+  const local = props as sheetTitleProps;
+  const rest = omit(props as sheetTitleProps, "class");
 
   return (
     <DialogPrimitive.Title
@@ -107,7 +111,8 @@ type sheetDescriptionProps<T extends ValidComponent = "p"> =
 export const SheetDescription = <T extends ValidComponent = "p">(
   props: PolymorphicProps<T, sheetDescriptionProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as sheetDescriptionProps, ["class"]);
+  const local = props as sheetDescriptionProps;
+  const rest = omit(props as sheetDescriptionProps, "class");
 
   return (
     <DialogPrimitive.Description
@@ -118,7 +123,8 @@ export const SheetDescription = <T extends ValidComponent = "p">(
 };
 
 export const SheetHeader = (props: ComponentProps<"div">) => {
-  const [local, rest] = splitProps(props, ["class"]);
+  const local = props;
+  const rest = omit(props, "class");
 
   return (
     <div
@@ -132,7 +138,8 @@ export const SheetHeader = (props: ComponentProps<"div">) => {
 };
 
 export const SheetFooter = (props: ComponentProps<"div">) => {
-  const [local, rest] = splitProps(props, ["class"]);
+  const local = props;
+  const rest = omit(props, "class");
 
   return (
     <div

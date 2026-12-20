@@ -1,7 +1,7 @@
+import Trash from "@lucide/solid/icons/trash";
 import { useQuery } from "@tanstack/solid-query";
 import { Link, type LinkOptions } from "@tanstack/solid-router";
-import Trash from "lucide-solid/icons/trash";
-import { ErrorBoundary, For, Match, Show, Suspense, Switch } from "solid-js";
+import { Errored, For, Loading, Match, Show, Switch } from "solid-js";
 import {
   Table,
   TableBody,
@@ -18,7 +18,7 @@ import {
   fetchVideoContent,
   posterList,
 } from "@/utils/library";
-import { isCompatible } from "@/utils/mediaCapabilities";
+import { useCapabilityQuery } from "@/utils/mediaCapabilities";
 import { queryApi } from "@/utils/queryApi";
 import { throwResponseErrors } from "../../utils/errors";
 import { formatCodec, type Schemas, server } from "../../utils/serverApi";
@@ -42,9 +42,9 @@ type PlayMarkProps = {
 };
 
 function CanPlayMark(props: PlayMarkProps) {
-  let playStatus = useQuery(() => ({
-    queryFn: () => isCompatible(props.video, props.audio),
-    queryKey: ["compatatability"],
+  let playStatus = useCapabilityQuery(() => ({
+    video: props.video,
+    audio: props.audio,
   }));
   return (
     <Show
@@ -208,8 +208,8 @@ export default function TranscodedVariantsList() {
 
   return (
     <div class="flex flex-col gap-5">
-      <ErrorBoundary fallback={VariantsError}>
-        <Suspense>
+      <Errored fallback={VariantsError}>
+        <Loading>
           <Show
             fallback={<NoItemsDisplay />}
             when={videos.data && videos.data.length > 0}
@@ -244,8 +244,8 @@ export default function TranscodedVariantsList() {
               </TableBody>
             </Table>
           </Show>
-        </Suspense>
-      </ErrorBoundary>
+        </Loading>
+      </Errored>
     </div>
   );
 }

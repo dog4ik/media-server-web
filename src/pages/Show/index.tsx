@@ -1,13 +1,13 @@
+import Download from "@lucide/solid/icons/download";
+import Search from "@lucide/solid/icons/search";
 import { getRouteApi } from "@tanstack/solid-router";
-import Download from "lucide-solid/icons/download";
-import Search from "lucide-solid/icons/search";
 import {
   createEffect,
   createMemo,
   createSignal,
+  Loading,
   Match,
   Show,
-  Suspense,
   Switch,
 } from "solid-js";
 import { ActorSection } from "@/components/Cast/ActorSection";
@@ -18,7 +18,7 @@ import { SuspenseLoader } from "@/components/Loader";
 import DownloadTorrentModal from "@/components/modals/TorrentDownload";
 import { SeasonTabs } from "@/components/SeasonTabs";
 import Icon from "@/components/ui/Icon";
-import { HoverArea, setBackdrop } from "@/context/BackdropContext";
+import { HoverArea, useBackdropContext } from "@/context/BackdropContext";
 import { showListItems } from "@/lib/lists";
 import * as torrentQuery from "@/lib/torrentQuery";
 import { extendShow, posterList } from "@/utils/library";
@@ -30,7 +30,6 @@ export default function ShowPage() {
   let route = getRouteApi("/page/shows/$id");
   let params = route.useParams();
   let search = route.useSearch();
-  let navigate = route.useNavigate();
 
   let show = queryApi.useQuery(
     "get",
@@ -55,17 +54,18 @@ export default function ShowPage() {
     "/api/configuration/capabilities",
   );
 
+  const [, { changeBackdrop }] = useBackdropContext();
   createEffect(() => {
-    if (show.data) {
-      let localImage =
-        show.data.provider === "local"
-          ? fullUrl("/api/show/{id}/backdrop", {
-              path: { id: +show.data.provider_id },
-            })
-          : undefined;
-      setBackdrop([localImage, show.data.backdrop ?? undefined]);
-    }
-  });
+    const data = show.latest();
+    if (!data) return [];
+    const localImage =
+      data.provider === "local"
+        ? fullUrl("/api/show/{id}/backdrop", {
+            path: { id: +data.provider_id },
+          })
+        : undefined;
+    return [localImage, data.backdrop ?? undefined];
+  }, changeBackdrop);
 
   async function detectIntros() {
     const season = seasonNumber();
@@ -78,12 +78,8 @@ export default function ShowPage() {
     }
   }
 
-  function setSelectedSeason(season: number) {
-    navigate({ search: { season: season, provider: search().provider } });
-  }
-
   return (
-    <Suspense>
+    <Loading>
       <Switch>
         <Match when={show.isLoading}>
           <DescriptionSkeleton direction="vertical" />
@@ -91,14 +87,14 @@ export default function ShowPage() {
         <Match when={show.latest()}>
           {(show) => (
             <>
-              <Suspense>
+              <Loading>
                 <DownloadTorrentModal
                   open={downloadModal()}
                   onClose={() => setDownloadModal(false)}
                   query={(p) => torrentQuery.SHOW_FORMATTER[p](show())}
                   content_type="show"
                 />
-              </Suspense>
+              </Loading>
               <div class="grid grid-cols-1 items-center gap-2 md:grid-cols-4">
                 <div class="hover-hide md:col-span-3">
                   <Description
@@ -117,7 +113,7 @@ export default function ShowPage() {
                         <Download size="1em" />
                       </Icon>
                       <Show when={show().provider === "local"}>
-                        <Suspense>
+                        <Loading>
                           <Icon
                             tooltip={
                               capabilities.data?.chromaprint_enabled
@@ -129,7 +125,7 @@ export default function ShowPage() {
                           >
                             <Search size="1em" />
                           </Icon>
-                        </Suspense>
+                        </Loading>
                       </Show>
                       <ListActions
                         items={() => showListItems(show())}
@@ -156,12 +152,7 @@ export default function ShowPage() {
       </Switch>
       <div class="hover-hide">
         <Show when={show.latest()?.seasons}>
-          {(seasons) => (
-            <SeasonTabs
-              tabs={seasons()}
-              onChange={(season) => setSelectedSeason(season)}
-            />
-          )}
+          {(seasons) => <SeasonTabs tabs={seasons()} />}
         </Show>
         <SuspenseLoader name={`"Season ${seasonNumber()}`}>
           <Show when={seasonNumber()}>
@@ -178,12 +169,12 @@ export default function ShowPage() {
             )}
           </Show>
         </SuspenseLoader>
-        <Suspense>
+        <Loading>
           <Show when={show.data?.cast?.length ? show.data?.cast : undefined}>
             {(cast) => <ActorSection actors={cast()} />}
           </Show>
-        </Suspense>
+        </Loading>
       </div>
-    </Suspense>
+    </Loading>
   );
 }

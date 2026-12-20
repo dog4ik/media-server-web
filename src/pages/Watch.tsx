@@ -10,14 +10,11 @@ import { useNotificationsContext } from "@/context/NotificationContext";
 import { MediaSessionState } from "@/lib/mediaSession";
 import {
   type ExtendedEpisode,
-  type ExtendedShow,
   extendEpisode,
   extendMovie,
-  extendShow,
   type Media,
   Video,
 } from "@/utils/library";
-import { queryApi } from "@/utils/queryApi";
 import tracing from "@/utils/tracing";
 import VideoPlayer, { type NextVideo } from "../components/VideoPlayer";
 import { NotFoundError, notifyResponseErrors } from "../utils/errors";
@@ -69,62 +66,44 @@ function movieMediaSessionMetadata(movie: Schemas["Movie"]) {
 export function WatchMovie() {
   let route = getRouteApi("/watch/movies/$id/watch");
   let params = route.useParams();
-  let movie = queryApi.useQuery(
-    "get",
-    "/api/movie/{id}",
-    () => ({
-      params: { path: { id: params().id }, query: { provider: "local" } },
-    }),
-    () => ({ select: extendMovie }),
+  const data = route.useLoaderData();
+  const movie = createMemo(() => extendMovie(data().movie));
+  const videos = createMemo(() =>
+    data().videos.map((video) => new Video(video)),
   );
 
-  let videos = queryApi.useQuery(
-    "get",
-    "/api/video/by_content",
-    () => ({
-      params: { query: { content_type: "movie", id: +params().id } },
-    }),
-    () => ({
-      select: (videos) => videos.map((v) => new Video(v)),
-    }),
+  createEffect(
+    () =>
+      "mediaSession" in navigator
+        ? movieMediaSessionMetadata(movie())
+        : undefined,
+    (metadata) => {
+      if (metadata) navigator.mediaSession.metadata = metadata;
+    },
   );
-
-  createEffect(() => {
-    if ("mediaSession" in navigator && movie.isSuccess) {
-      navigator.mediaSession.metadata = movieMediaSessionMetadata(
-        movie.latest()!,
-      );
-    } else {
-      tracing.warn("Media session api is not supported by the browser");
-    }
-  });
 
   return (
-    <Show when={movie.isSuccess && videos.isSuccess}>
-      <Watch
-        history={movie.latest()?.local?.history ?? undefined}
-        media={movie.latest()!}
-        videos={videos.latest()!}
-      >
-        <div class="absolute top-5 left-5">
-          <Link
-            to={"/movies/$id"}
-            params={{ id: params().id }}
-            search={{ provider: movie.latest()!.provider }}
-          >
-            <span class="text-2xl hover:underline">
-              {movie.latest()?.title}
-            </span>
-          </Link>
-        </div>
-      </Watch>
-    </Show>
+    <Watch
+      history={movie().local?.history ?? undefined}
+      media={movie()}
+      videos={videos()}
+    >
+      <div class="absolute top-5 left-5">
+        <Link
+          to={"/movies/$id"}
+          params={{ id: params().id }}
+          search={{ provider: movie().provider }}
+        >
+          <span class="text-2xl hover:underline">{movie().title}</span>
+        </Link>
+      </div>
+    </Watch>
   );
 }
 
 function showMediaSessionMetadata(
   episode: ExtendedEpisode,
-  show: ExtendedShow,
+  show: Schemas["Show"],
 ) {
   let posterUrl = fullUrl("/api/episode/{id}/poster", {
     path: { id: +episode.provider_id },
@@ -154,138 +133,84 @@ export function WatchShow() {
   let route = getRouteApi("/watch/shows/$id/$season/$episode/watch");
   let params = route.useParams();
 
-  let episode = queryApi.useQuery(
-    "get",
-    "/api/show/{id}/{season}/{episode}",
-    () => ({
-      params: {
-        query: { provider: "local" },
-        path: {
-          id: params().id,
-          season: +params().season,
-          episode: +params().episode,
-        },
-      },
-    }),
-    () => ({
-      select: (episode) => extendEpisode(episode, params().id),
-    }),
+  const data = route.useLoaderData();
+  const episode = createMemo(() => extendEpisode(data().episode, params().id));
+  const videos = createMemo(() =>
+    data().videos.map((video) => new Video(video)),
   );
-
-  let show = queryApi.useQuery(
-    "get",
-    "/api/show/{id}",
-    () => ({
-      params: {
-        query: { provider: "local" },
-        path: {
+  const nextEpisode = createMemo<NextVideo | undefined>(() => {
+    const next = data().nextEpisode;
+    if (!next) return undefined;
+    return {
+      url: linkOptions({
+        to: "/shows/$id/$season/$episode/watch",
+        params: {
           id: params().id,
+          season: next.season_number.toString(),
+          episode: next.number.toString(),
         },
-      },
-    }),
-    () => ({ select: extendShow }),
-  );
-
-  let videos = queryApi.useQuery(
-    "get",
-    "/api/video/by_content",
-    () => ({
-      params: {
-        query: { content_type: "show", id: +episode.latest()?.provider_id! },
-      },
-    }),
-    () => ({
-      select: (videos) => videos.map((v) => new Video(v)),
-      enabled: !!episode,
-    }),
-  );
-
-  let nextEpisode = queryApi.useQuery(
-    "get",
-    "/api/show/{id}/{season}/{episode}",
-    () => ({
-      params: {
-        path: {
-          id: params().id,
-          season: +params().season,
-          episode: +params().episode + 1,
-        },
-        query: { provider: "local" },
-      },
-    }),
-    () => ({
-      select: (next) => ({
-        url: linkOptions({
-          to: "/shows/$id/$season/$episode/watch",
-          params: {
-            id: params().id,
-            season: next.season_number.toString(),
-            episode: next.number.toString(),
-          },
-          // todo fix that
-          search: { video_id: 0, variant_id: undefined },
-        }),
-        nextTitle: `S${formatSE(next.season_number)}E${formatSE(next.number)}`,
+        search: { video_id: 0, variant_id: undefined },
       }),
-    }),
-  );
-
-  createEffect(() => {
-    if ("mediaSession" in navigator && episode.isSuccess && show.isSuccess) {
-      navigator.mediaSession.metadata = showMediaSessionMetadata(
-        episode.latest()!,
-        show.latest()!,
-      );
-    }
+      nextTitle: `S${formatSE(next.season_number)}E${formatSE(next.number)}`,
+    };
   });
 
+  createEffect(
+    () => {
+      const episodeData = episode();
+      const showData = data().show;
+      return "mediaSession" in navigator && showData
+        ? showMediaSessionMetadata(episodeData, showData)
+        : undefined;
+    },
+    (metadata) => {
+      if (metadata) navigator.mediaSession.metadata = metadata;
+    },
+  );
+
   return (
-    <Show when={episode.latest() && videos.latest()}>
-      <Watch
-        history={episode.latest()?.local?.history ?? undefined}
-        intro={episode.latest()?.local?.intro ?? undefined}
-        media={episode.latest()}
-        next={nextEpisode.latest()}
-        videos={videos.latest()!}
-      >
-        <div class="absolute top-5 left-5 flex flex-col">
-          <span class="text-2xl">{episode.latest()?.title}</span>
-          <div class="flex gap-2">
-            <Link
-              to={"/shows/$id"}
-              params={{ id: params().id }}
-              search={{ provider: "local" }}
-            >
-              <span class="text-sm hover:underline">
-                {show.latest()?.title}
-              </span>
-            </Link>
-            <Link
-              to={"/shows/$id"}
-              params={{ id: params().id }}
-              search={{ provider: "local", season: +params().season }}
-            >
-              <span class="text-sm hover:underline">
-                Season {episode.latest()?.season_number}
-              </span>
-            </Link>
-            <Link
-              to={"/shows/$id/$season/$episode"}
-              params={{
-                id: params().id,
-                season: params().season,
-                episode: params().episode,
-              }}
-              search={{ provider: "local" }}
-            >
-              <span class="text-sm hover:underline">
-                Episode {episode.latest()?.number}
-              </span>
-            </Link>
-          </div>
+    <Watch
+      history={episode().local?.history ?? undefined}
+      intro={episode().local?.intro ?? undefined}
+      media={episode()}
+      next={nextEpisode()}
+      videos={videos()}
+    >
+      <div class="absolute top-5 left-5 flex flex-col">
+        <span class="text-2xl">{episode().title}</span>
+        <div class="flex gap-2">
+          <Link
+            to={"/shows/$id"}
+            params={{ id: params().id }}
+            search={{ provider: "local" }}
+          >
+            <span class="text-sm hover:underline">{data().show?.title}</span>
+          </Link>
+          <Link
+            to={"/shows/$id"}
+            params={{ id: params().id }}
+            search={{ provider: "local", season: +params().season }}
+          >
+            <span class="text-sm hover:underline">
+              Season {episode().season_number}
+            </span>
+          </Link>
+          <Link
+            to={"/shows/$id/$season/$episode"}
+            params={{
+              id: params().id,
+              season: params().season,
+              episode: params().episode,
+            }}
+            search={{ provider: "local" }}
+          >
+            <span class="text-sm hover:underline">
+              Episode {episode().number}
+            </span>
+          </Link>
         </div>
-      </Watch>
-    </Show>
+      </div>
+    </Watch>
   );
 }
 
@@ -307,7 +232,6 @@ function Watch(props: WatchProps) {
   // todo: delegate a separate route
   let route = getRouteApi("/watch");
   let search = route.useSearch();
-  let [, { addNotification }] = useNotificationsContext();
 
   let video = createMemo(() => {
     let query = search().video_id;
@@ -322,25 +246,45 @@ function Watch(props: WatchProps) {
     return props.videos[0];
   });
 
-  let mediaSession = new MediaSessionState(video(), search().variant_id);
+  const session = createMemo(
+    () => new MediaSessionState(video(), search().variant_id),
+  );
+  return (
+    <Show when={session()} keyed>
+      {(mediaSession) => (
+        <WatchPlayback
+          mediaSession={mediaSession}
+          media={props.media}
+          history={props.history}
+          intro={props.intro}
+          next={props.next}
+        >
+          {props.children}
+        </WatchPlayback>
+      )}
+    </Show>
+  );
+}
 
-  async function handleUnload() {
-    let id = mediaSession.session?.id;
-    if (id) {
-      tracing.debug({ id }, "Cleaning up stream");
-      await server
-        .DELETE("/api/tasks/watch_session/{id}", {
-          params: { path: { id } },
-          keepalive: true,
-        })
-        .then(
+function WatchPlayback(
+  props: Omit<WatchProps, "videos"> & { mediaSession: MediaSessionState },
+) {
+  const [, { addNotification }] = useNotificationsContext();
+  const video = () => props.mediaSession.video;
+
+  function handleUnload() {
+    void props.mediaSession
+      .close()
+      .then(
+        (response) =>
+          response &&
           notifyResponseErrors(
             addNotification,
             "clean up watch session",
             props.media,
-          ),
-        );
-    }
+          )(response),
+      )
+      .catch((error) => tracing.warn({ error }, "Failed to clean up playback"));
   }
 
   window.addEventListener("beforeunload", handleUnload);
@@ -361,16 +305,16 @@ function Watch(props: WatchProps) {
       body: { time: Math.floor(time), is_finished },
       params: {
         path: { id: +props.media.local?.metadata_id! },
-        query: { id: mediaSession.session?.id },
+        query: { id: props.mediaSession.session?.id },
       },
     });
   }
 
   return (
     <WatchSessionProvider>
-      <TracksSelectionProvider video={mediaSession}>
+      <TracksSelectionProvider video={props.mediaSession}>
         <VideoPlayer
-          mediaSession={mediaSession}
+          mediaSession={props.mediaSession}
           intro={props.intro}
           nextVideo={props.next}
           chapters={video().details.chapters}

@@ -1,4 +1,5 @@
-import { type Accessor, type JSX, Show, Suspense } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { type Accessor, Loading, Show } from "solid-js";
 
 type Props<T> = {
   when: T | undefined | null | false;
@@ -8,8 +9,14 @@ type Props<T> = {
 
 export default function Showspense<T>(props: Props<T>) {
   return (
-    <Suspense fallback={props.fallback}>
-      <Show when={props.when}>{props.children}</Show>
-    </Suspense>
+    <Loading fallback={props.fallback}>
+      <Show when={props.when}>
+        {(item) =>
+          typeof props.children === "function"
+            ? props.children(item)
+            : props.children
+        }
+      </Show>
+    </Loading>
   );
 }

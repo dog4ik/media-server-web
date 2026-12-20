@@ -1,6 +1,7 @@
-import Check from "lucide-solid/icons/check";
-import Copy from "lucide-solid/icons/copy";
-import { createMemo, createSignal, type JSX, Show } from "solid-js";
+import Check from "@lucide/solid/icons/check";
+import Copy from "@lucide/solid/icons/copy";
+import type { JSX } from "@solidjs/web";
+import { createMemo, createSignal, Show } from "solid-js";
 import type { ExtendedTorrentState } from "@/context/TorrentContext";
 import { Button } from "@/ui/button";
 import { formatSize } from "@/utils/formats";
@@ -19,8 +20,10 @@ type CellProps = {
 function InfoCell(props: CellProps) {
   return (
     <div
-      class="flex flex-col justify-center gap-0.5 px-2 py-1"
-      classList={{ [props.class ?? ""]: !!props.class }}
+      class={[
+        "flex flex-col justify-center gap-0.5 px-2 py-1",
+        { [props.class ?? ""]: !!props.class },
+      ]}
     >
       <span class="text-muted-foreground text-[10px] tracking-wide uppercase">
         {props.label}

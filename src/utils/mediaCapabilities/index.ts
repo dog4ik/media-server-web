@@ -22,13 +22,7 @@ export type Compatibility = {
 type VideoTrack = Schemas["DetailedVideo"]["video_tracks"][number];
 type AudioTrack = Schemas["DetailedVideo"]["audio_tracks"][number];
 
-export async function isCompatible<
-  V extends VideoTrack | undefined,
-  A extends AudioTrack | undefined,
->(
-  video: V,
-  audio: A,
-): Promise<{
+type TrackCompatibility<V, A> = {
   video: V extends VideoTrack ? MediaCapabilitiesDecodingInfo : undefined;
   audio: A extends AudioTrack ? MediaCapabilitiesDecodingInfo : undefined;
   combined: V extends VideoTrack
@@ -36,11 +30,18 @@ export async function isCompatible<
       ? MediaCapabilitiesDecodingInfo
       : undefined
     : undefined;
-}> {
-  if (!("mediaCapabilities" in navigator)) {
-    tracing.warn("mediaCapabilities api is not supported");
-    throw Error("mediaCapabilities api is not supported");
-  }
+};
+
+export async function isCompatible<
+  V extends VideoTrack | undefined,
+  A extends AudioTrack | undefined,
+>(video: V, audio: A): Promise<TrackCompatibility<V, A>> {
+  return checkCompatibility(decodingConfiguration(video, audio)) as Promise<
+    TrackCompatibility<V, A>
+  >;
+}
+
+function decodingConfiguration(video?: VideoTrack, audio?: AudioTrack) {
   let videoCodecs: string | undefined;
   let audioCodecs: string | undefined;
 
@@ -104,10 +105,7 @@ export async function isCompatible<
     }
   };
 
-  return (await checkCompatibility({
-    video: videoConfig(),
-    audio: audioConfig(),
-  })) as any;
+  return { video: videoConfig(), audio: audioConfig() };
 }
 
 async function checkCompatibility(configuration: {
@@ -330,32 +328,19 @@ export function containerSupport(
   return CONTAINER_SUPPORT[container][browser] ?? false;
 }
 
-type CheckTarget = "audio" | "video" | "combined" | "neither";
-
 export function useCapabilityQuery<
   V extends VideoTrack | undefined,
   A extends AudioTrack | undefined,
 >(
-  path: string,
-  video: V,
-  audio: A,
-): UseQueryResult<{
-  video: V extends VideoTrack ? MediaCapabilitiesDecodingInfo : undefined;
-  audio: A extends AudioTrack ? MediaCapabilitiesDecodingInfo : undefined;
-  combined: V extends VideoTrack
-    ? A extends AudioTrack
-      ? MediaCapabilitiesDecodingInfo
-      : undefined
-    : undefined;
-}> {
-  let checkTarget: CheckTarget;
-  if (video && audio) checkTarget = "combined";
-  else if (video) checkTarget = "video";
-  else if (audio) checkTarget = "audio";
-  else checkTarget = "neither";
-
-  return useQuery(() => ({
-    queryFn: async () => isCompatible(video, audio),
-    queryKey: ["capability", path, checkTarget],
-  }));
+  tracks: () => { path?: string; video: V; audio: A },
+): UseQueryResult<TrackCompatibility<V, A>> {
+  return useQuery(() => {
+    const { path, video, audio } = tracks();
+    const configuration = decodingConfiguration(video, audio);
+    return {
+      queryFn: () =>
+        checkCompatibility(configuration) as Promise<TrackCompatibility<V, A>>,
+      queryKey: ["capability", path, configuration],
+    };
+  });
 }

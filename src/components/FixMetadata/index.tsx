@@ -1,4 +1,4 @@
-import LoaderCircle from "lucide-solid/icons/loader-circle";
+import LoaderCircle from "@lucide/solid/icons/loader-circle";
 import { For, Match, Show, Switch } from "solid-js";
 import {
   Dialog,
@@ -86,7 +86,7 @@ type Props = {
 export default function FixMetadata(props: Props) {
   let [search, deferredSearch, setSearch] = useDebounce(
     500,
-    props.initialSearch ?? "",
+    () => props.initialSearch ?? "",
   );
 
   let searchResult = queryApi.useQuery(

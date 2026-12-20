@@ -41,7 +41,7 @@ function createNotificationsContext() {
   let [notifications, setNotifications] = createSignal<NotificationType[]>([]);
 
   function removeNotification(id: string) {
-    setNotifications(notifications().filter((x) => x.id !== id));
+    setNotifications((items) => items.filter((item) => item.id !== id));
   }
 
   function addSimpleNotification(message: string) {
@@ -49,7 +49,7 @@ function createNotificationsContext() {
       message,
       id: crypto.randomUUID(),
     };
-    setNotifications([...notifications(), newNotification]);
+    setNotifications((items) => [...items, newNotification]);
   }
 
   function addNotification(props: NotificationProps) {
@@ -57,7 +57,7 @@ function createNotificationsContext() {
       ...props,
       id: crypto.randomUUID(),
     };
-    setNotifications([...notifications(), newNotification]);
+    setNotifications((items) => [...items, newNotification]);
   }
 
   return [
@@ -75,7 +75,7 @@ export default function NotificationsProvider(props: ParentProps) {
   let context = createNotificationsContext();
   let [{ notifications }, { removeNotification }] = context;
   return (
-    <NotificationsContext.Provider value={context}>
+    <NotificationsContext value={context}>
       <div class="fixed right-2 bottom-2 z-50 flex max-w-xs flex-col items-end gap-3 select-none md:max-w-2xl">
         <For each={notifications()}>
           {(item) => (
@@ -92,6 +92,6 @@ export default function NotificationsProvider(props: ParentProps) {
         </For>
       </div>
       {props.children}
-    </NotificationsContext.Provider>
+    </NotificationsContext>
   );
 }

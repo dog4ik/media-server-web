@@ -1,7 +1,7 @@
 import { Root as SkeletonPrimitive } from "@kobalte/core/skeleton";
+import type { ComponentProps, ValidComponent } from "@solidjs/web";
 import { cx } from "cva";
-import type { ComponentProps, ValidComponent } from "solid-js";
-import { mergeProps, splitProps } from "solid-js";
+import { merge, omit } from "solid-js";
 
 export type SkeletonProps<T extends ValidComponent = "div"> = ComponentProps<
   typeof SkeletonPrimitive<T>
@@ -10,13 +10,13 @@ export type SkeletonProps<T extends ValidComponent = "div"> = ComponentProps<
 export const Skeleton = <T extends ValidComponent = "div">(
   props: SkeletonProps<T>,
 ) => {
-  const merge = mergeProps(
+  const mergedProps = merge(
     {
       radius: 8,
     } as SkeletonProps,
     props,
   );
-  const [, rest] = splitProps(merge, ["class"]);
+  const rest = omit(mergedProps, "class");
 
   let style = () => {
     return {
@@ -30,8 +30,8 @@ export const Skeleton = <T extends ValidComponent = "div">(
       data-slot="skeleton"
       class={cx(
         "relative translate-z-0",
-        "data-[visible=true]:after:bg-accent data-[visible=true]:after:absolute data-[visible=true]:after:inset-0 data-[visible=true]:after:z-11 data-[visible=true]:after:content-['']",
-        "data-[visible=true]:animate-pulse data-[visible=true]:overflow-hidden",
+        "data-visible:after:bg-accent data-visible:after:absolute data-visible:after:inset-0 data-visible:after:z-11 data-visible:after:content-['']",
+        "motion-safe:data-animate:data-visible:animate-pulse data-visible:overflow-hidden",
         props.class,
       )}
       {...rest}

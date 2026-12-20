@@ -1,11 +1,10 @@
 import {
+  createEffect,
   createSignal,
-  onCleanup,
+  Loading,
   type ParentProps,
   Show,
-  Suspense,
 } from "solid-js";
-import tracing from "@/utils/tracing";
 
 type Props = {
   showDelay?: number;
@@ -13,26 +12,24 @@ type Props = {
 };
 
 export default function Loader(props: Props) {
-  let [show, setShow] = createSignal(!props.showDelay);
-  tracing.debug(`Loading ${props.title}`);
-
-  let timeout: ReturnType<typeof setTimeout> | undefined;
-  if (props.showDelay !== undefined) {
-    timeout = setTimeout(() => setShow(true), props.showDelay);
-  }
-  onCleanup(() => {
-    if (timeout) {
-      clearTimeout(timeout);
-    }
-  });
+  const [show, setShow] = createSignal(false);
+  createEffect(
+    () => props.showDelay,
+    (delay) => {
+      setShow(false);
+      if (!delay) return;
+      const timer = setTimeout(() => setShow(true), delay);
+      return () => clearTimeout(timer);
+    },
+  );
 
   return (
     <div class="flex size-full items-center justify-center">
-      <Show when={show()}>
+      <Show when={!props.showDelay || show()}>
         <img
           class="animate-ping"
           src="/monkaw.webp"
-          alt=""
+          alt={props.title ?? ""}
           height={60}
           width={60}
         />
@@ -46,15 +43,9 @@ type SuspenseLoaderProps = {
 };
 
 export function SuspenseLoader(props: SuspenseLoaderProps & ParentProps) {
-  const start = performance.now();
-  tracing.trace({ name: props.name, start }, "[Suspense] Mount start");
-  onCleanup(() => {
-    let end = performance.now();
-    tracing.trace({ name: props.name, end }, "[Suspense] Mount end");
-  });
   return (
-    <Suspense fallback={<Loader title={props.name} showDelay={100} />}>
+    <Loading fallback={<Loader title={props.name} showDelay={100} />}>
       {props.children}
-    </Suspense>
+    </Loading>
   );
 }

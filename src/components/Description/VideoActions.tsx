@@ -1,7 +1,8 @@
+import ImageIcon from "@lucide/solid/icons/image";
 import type { LinkOptions } from "@tanstack/solid-router";
-import ImageIcon from "lucide-solid/icons/image";
 import { type ParentProps, Show } from "solid-js";
 import type { Video } from "@/utils/library";
+import { useCapabilityQuery } from "@/utils/mediaCapabilities";
 import { queryApi } from "@/utils/queryApi";
 import { useNotifications } from "../../context/NotificationContext";
 import Icon from "../ui/Icon";
@@ -15,7 +16,11 @@ type Props = {
 export default function VideoActions(props: Props) {
   let notificator = useNotifications();
 
-  let videoCompatibility = props.video.useVideoCompatibility();
+  let videoCompatibility = useCapabilityQuery(() => ({
+    path: props.video.details.path,
+    video: props.video.defaultVideo(),
+    audio: props.video.defaultAudio(),
+  }));
 
   let deletePreviews = () => {
     props.video

@@ -15,7 +15,7 @@ type Props = {
   state: FilterState;
 };
 
-const DEBOUNCE_DURATION = 0;
+const DEBOUNCE_DURATION = 250;
 export const DEFAULT_FILTER_STATE: FilterState = {
   titleFilter: undefined,
   actorFilter: undefined,
@@ -35,7 +35,7 @@ export function ContentFilterBar(props: Props) {
   function onInput(text: string) {
     clearTimeout(timeout);
     timeout = setTimeout(
-      () => updateState("titleFilter", text),
+      () => updateState("titleFilter", text.trim() || undefined),
       DEBOUNCE_DURATION,
     );
   }

@@ -1,7 +1,7 @@
+import CirclePlus from "@lucide/solid/icons/circle-plus";
+import TriangleAlert from "@lucide/solid/icons/triangle-exclamation-point";
+import X from "@lucide/solid/icons/x";
 import clsx from "clsx";
-import CirclePlus from "lucide-solid/icons/circle-plus";
-import TriangleAlert from "lucide-solid/icons/triangle-alert";
-import X from "lucide-solid/icons/x";
 import {
   createMemo,
   createSignal,
@@ -27,6 +27,7 @@ import {
 } from "@/ui/number-field";
 import {
   SwitchControl,
+  SwitchInput,
   SwitchThumb,
   Switch as SwitchToggle,
 } from "@/ui/switch";
@@ -45,6 +46,7 @@ type Props = {
 export type InputPropType = number | string | boolean | string[];
 
 type InputProps<T extends InputPropType> = {
+  label?: string;
   onInput: (val: T) => void;
   onChange?: (val: T) => void;
   placeholder?: string;
@@ -53,91 +55,104 @@ type InputProps<T extends InputPropType> = {
 };
 
 export function InferredInput<T extends InputPropType>(props: InputProps<T>) {
-  if (typeof props.value === "string") {
-    return (
-      <TextField class="w-full max-w-xs">
-        <TextFieldInput
-          value={props.value}
+  return (
+    <Switch>
+      <Match when={typeof props.value === "string"}>
+        <TextField class="w-full max-w-xs">
+          <TextFieldInput
+            value={props.value as string}
+            disabled={props.disabled}
+            placeholder={props.placeholder}
+            onInput={(e) => props.onInput(e.currentTarget.value as T)}
+          />
+        </TextField>
+      </Match>
+      <Match when={typeof props.value === "number"}>
+        <NumberField
+          onChange={(value) => {
+            const number = value === "" ? NaN : Number(value);
+            if (Number.isFinite(number)) props.onInput(number as T);
+          }}
+          defaultValue={props.value as number}
           disabled={props.disabled}
-          placeholder={props.placeholder}
-          onInput={(e) => props.onInput(e.currentTarget.value as T)}
-        />
-      </TextField>
-    );
-  }
-  if (typeof props.value === "number") {
-    return (
-      <NumberField
-        onRawValueChange={(val) => props.onInput(val as T)}
-        defaultValue={props.value}
-        disabled={props.disabled}
-        format={false}
-      >
-        <NumberFieldGroup>
-          <NumberFieldDecrementTrigger aria-label="Decrement" />
-          <NumberFieldInput />
-          <NumberFieldIncrementTrigger aria-label="Increment" />
-        </NumberFieldGroup>
-      </NumberField>
-    );
-  }
-  if (typeof props.value === "boolean") {
-    return (
-      <SwitchToggle
-        onChange={(e) => props.onInput(e as T)}
-        checked={props.value}
-      >
-        <SwitchControl>
-          <SwitchThumb />
-        </SwitchControl>
-      </SwitchToggle>
-    );
-  }
-  if (Array.isArray(props.value)) {
-    let [fieldsAmount, setFieldsAmount] = createSignal(props.value.length);
-    let fields = [...props.value] as string[];
-    function onChange(idx: number, data: string) {
-      fields[idx] = data;
-      props.onInput([...fields] as T);
-    }
-    function onRemove(idx: number) {
-      fields = fields.filter((_, i) => i !== idx);
-      setFieldsAmount(fieldsAmount() - 1);
-      props.onInput(fields as T);
-    }
-    function onAdd() {
-      let last = fields.at(-1);
-      if (last !== "") {
-        fields.push("");
-        setFieldsAmount(fieldsAmount() + 1);
-      }
-    }
-    return (
-      <div class="flex flex-col">
-        <For each={[...Array(fieldsAmount())]}>
-          {(_, idx) => (
-            <div class="flex items-center justify-between">
-              <InferredInput
-                value={fields[idx()]}
-                onInput={(input) => onChange(idx(), input)}
-                placeholder={props.placeholder}
-              />
-              <button type="button" class="btn" onClick={() => onRemove(idx())}>
-                Remove
-              </button>
-            </div>
-          )}
-        </For>
-        <button
-          type="button"
-          onClick={onAdd}
-          class="flex h-12 w-full items-center justify-center rounded-xl bg-white/80"
+          format={false}
         >
-          <CirclePlus size={30} />
-        </button>
-      </div>
-    );
+          <NumberFieldGroup>
+            <NumberFieldDecrementTrigger aria-label="Decrement" />
+            <NumberFieldInput />
+            <NumberFieldIncrementTrigger aria-label="Increment" />
+          </NumberFieldGroup>
+        </NumberField>
+      </Match>
+      <Match when={typeof props.value === "boolean"}>
+        <SwitchToggle
+          onChange={(val) => props.onInput(val as T)}
+          checked={props.value as boolean}
+        >
+          <SwitchInput aria-label={props.label} />
+          <SwitchControl>
+            <SwitchThumb />
+          </SwitchControl>
+        </SwitchToggle>
+      </Match>
+      <Match when={Array.isArray(props.value)}>
+        <TextArrayInput
+          value={props.value as string[]}
+          placeholder={props.placeholder}
+          onInput={(val) => props.onInput(val as T)}
+        />
+      </Match>
+    </Switch>
+  );
+}
+
+function TextArrayInput(props: InputProps<string[]>) {
+  let [fieldsAmount, setFieldsAmount] = createSignal(() => props.value.length);
+  let [fields, setFields] = createSignal(() => [...props.value]);
+  function onChange(idx: number, data: string) {
+    const next = [...fields()];
+    next[idx] = data;
+    setFields(next);
+    props.onInput(next);
   }
+  function onRemove(idx: number) {
+    const next = fields().filter((_, i) => i !== idx);
+    setFields(next);
+    setFieldsAmount(fieldsAmount() - 1);
+    props.onInput(next);
+  }
+  function onAdd() {
+    let last = fields().at(-1);
+    if (last !== "") {
+      setFields((list) => [...list, ""]);
+      setFieldsAmount(fieldsAmount() + 1);
+    }
+  }
+  return (
+    <div class="flex flex-col">
+      <For each={[...Array(fieldsAmount())]}>
+        {(_, idx) => (
+          <div class="flex items-center justify-between">
+            <InferredInput
+              value={fields()[idx()]}
+              onInput={(input) => onChange(idx(), input)}
+              placeholder={props.placeholder}
+            />
+            <button type="button" class="btn" onClick={() => onRemove(idx())}>
+              Remove
+            </button>
+          </div>
+        )}
+      </For>
+      <button
+        type="button"
+        onClick={onAdd}
+        class="flex h-12 w-full items-center justify-center rounded-xl bg-white/80"
+      >
+        <CirclePlus size={30} />
+      </button>
+    </div>
+  );
 }
 
 type SecretInputProps = {
@@ -271,29 +286,26 @@ type SmartSettingProps<T extends keyof typeof SETTINGS> = {
 export function SmartSetting<T extends keyof typeof SETTINGS>(
   props: SmartSettingProps<T>,
 ) {
-  let setting = SETTINGS[props.setting];
-  let { remoteSettings, changedSettings, change } = useSettingsContext();
-  let remoteSetting = createMemo(() => remoteSettings.data?.[props.setting]);
-  if (
-    setting.typeHint === undefined &&
-    remoteSetting()?.default_value === null
-  ) {
-    throw Error("Nullable settings require a type hint");
-  }
-
-  function handleUpdate(value: InputPropType) {
-    let defaultValue = remoteSetting();
+  const setting = () => SETTINGS[props.setting];
+  const { remoteSettings, changedSettings, change } = useSettingsContext();
+  const remoteSetting = createMemo(() => {
+    const value = remoteSettings.data?.[props.setting];
+    if (setting().typeHint === undefined && value?.default_value === null) {
+      throw Error("Nullable settings require a type hint");
+    }
+    return value;
+  });
+  const handleUpdate = (value: InputPropType) =>
     change(props.setting, value as SettingsValuesObject[T]);
-    return defaultValue;
-  }
 
   return (
     <Show when={remoteSetting()}>
       {(remoteSetting) => (
-        <Setting data={setting} remote={remoteSetting()}>
+        <Setting data={setting()} remote={remoteSetting()}>
           <Switch
             fallback={
               <InferredInput
+                label={setting().long_name}
                 onInput={handleUpdate}
                 value={
                   changedSettings[props.setting] ??
@@ -303,7 +315,7 @@ export function SmartSetting<T extends keyof typeof SETTINGS>(
               />
             }
           >
-            <Match when={setting.typeHint === "string"}>
+            <Match when={setting().typeHint === "string"}>
               <TextField class="w-full max-w-xs">
                 <TextFieldInput
                   value={
@@ -315,7 +327,7 @@ export function SmartSetting<T extends keyof typeof SETTINGS>(
                 />
               </TextField>
             </Match>
-            <Match when={setting.typeHint === "path"}>
+            <Match when={setting().typeHint === "path"}>
               <FileInput
                 title="Select file"
                 onChange={handleUpdate}
@@ -327,7 +339,7 @@ export function SmartSetting<T extends keyof typeof SETTINGS>(
                 }
               />
             </Match>
-            <Match when={setting.typeHint === "pathArr"}>
+            <Match when={setting().typeHint === "pathArr"}>
               <FileInputs
                 onChange={handleUpdate}
                 values={
@@ -338,7 +350,7 @@ export function SmartSetting<T extends keyof typeof SETTINGS>(
                 }
               />
             </Match>
-            <Match when={setting.typeHint === "secret"}>
+            <Match when={setting().typeHint === "secret"}>
               <SecretInput
                 onChange={handleUpdate}
                 value={

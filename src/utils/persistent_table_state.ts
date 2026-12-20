@@ -1,4 +1,4 @@
-import type { VisibilityState } from "@tanstack/solid-table";
+import type { ColumnVisibilityState } from "@/lib/solidTable";
 import tracing from "./tracing";
 
 export class PersistentTableState {
@@ -7,7 +7,7 @@ export class PersistentTableState {
     return `${this.key}_table_visibility`;
   }
 
-  saveVisibilityState(visibilityState: VisibilityState) {
+  saveVisibilityState(visibilityState: ColumnVisibilityState) {
     let visibleKeys = Object.entries(visibilityState)
       .filter(([_, v]) => !v)
       .map(([key]) => key);
@@ -18,11 +18,11 @@ export class PersistentTableState {
     localStorage.setItem(this.storageKey(), JSON.stringify(visibleKeys));
   }
 
-  loadVisibilityState(): VisibilityState | undefined {
+  loadVisibilityState(): ColumnVisibilityState | undefined {
     try {
       let json = JSON.parse(localStorage.getItem(this.storageKey()) ?? "");
       if (Array.isArray(json)) {
-        let out: VisibilityState = {};
+        let out: ColumnVisibilityState = {};
         for (const value of json) {
           if (typeof value === "string") {
             out[value] = false;

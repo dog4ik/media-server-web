@@ -1,17 +1,17 @@
+import Bookmark from "@lucide/solid/icons/bookmark";
+import Clock from "@lucide/solid/icons/clock";
+import ListVideo from "@lucide/solid/icons/list-video";
+import Plus from "@lucide/solid/icons/plus";
 import { Link } from "@tanstack/solid-router";
-import Bookmark from "lucide-solid/icons/bookmark";
-import Clock from "lucide-solid/icons/clock";
-import ListVideo from "lucide-solid/icons/list-video";
-import Plus from "lucide-solid/icons/plus";
 import {
   type Component,
   createSignal,
-  ErrorBoundary,
+  dynamicComponent,
+  Errored,
   For,
+  Loading,
   Show,
-  Suspense,
 } from "solid-js";
-import { Dynamic } from "solid-js/web";
 import { MenuRow } from "@/components/ContextMenu/Menu";
 import MoreButton from "@/components/ContextMenu/MoreButton";
 import { errorBoundaryFallback } from "@/components/Error";
@@ -40,6 +40,7 @@ type ListCardProps = {
 };
 
 function ListCard(props: ListCardProps) {
+  const Icon = dynamicComponent(() => props.icon);
   return (
     <Card class="relative gap-3 py-4 transition-colors has-[a:hover]:border-white/20">
       <CardHeader class="px-4">
@@ -50,10 +51,7 @@ function ListCard(props: ListCardProps) {
             params={{ id: props.list.id.toString() }}
             class="flex items-center gap-2 after:absolute after:inset-0"
           >
-            <Dynamic
-              component={props.icon}
-              class="text-muted-foreground size-4 shrink-0"
-            />
+            <Icon class="text-muted-foreground size-4 shrink-0" />
             <span class="truncate">{props.list.name}</span>
           </Link>
         </CardTitle>
@@ -129,8 +127,8 @@ export default function Lists() {
           onClose={() => setDialog({ open: false })}
         />
       </Show>
-      <ErrorBoundary fallback={errorBoundaryFallback("Failed to fetch lists")}>
-        <Suspense fallback={<ListsSkeleton />}>
+      <Errored fallback={errorBoundaryFallback("Failed to fetch lists")}>
+        <Loading fallback={<ListsSkeleton />}>
           <div class="space-y-8 p-2 sm:p-4">
             <Show when={lists.data}>
               {(all) => (
@@ -168,8 +166,8 @@ export default function Lists() {
               </Show>
             </section>
           </div>
-        </Suspense>
-      </ErrorBoundary>
+        </Loading>
+      </Errored>
     </>
   );
 }

@@ -1,5 +1,5 @@
 import { getRouteApi } from "@tanstack/solid-router";
-import { createSignal, ErrorBoundary, For, Show, Suspense } from "solid-js";
+import { createSignal, Errored, For, Loading, Repeat, Show } from "solid-js";
 import { errorBoundaryFallback } from "@/components/Error";
 import {
   ListContentTile,
@@ -112,7 +112,7 @@ export default function ListDetails() {
   }
 
   return (
-    <ErrorBoundary fallback={errorBoundaryFallback("Failed to fetch the list")}>
+    <Errored fallback={errorBoundaryFallback("Failed to fetch the list")}>
       <Show when={editOpen()}>
         <ListFormDialog
           open={editOpen()}
@@ -129,7 +129,7 @@ export default function ListDetails() {
         onEdit={() => setEditOpen(true)}
         onDelete={handleDeleteList}
       />
-      <Suspense fallback={<ItemsSkeleton mode={mode()} />}>
+      <Loading fallback={<ItemsSkeleton mode={mode()} />}>
         <Show
           when={items.data?.length}
           fallback={
@@ -163,8 +163,8 @@ export default function ListDetails() {
             </div>
           </Show>
         </Show>
-      </Suspense>
-    </ErrorBoundary>
+      </Loading>
+    </Errored>
   );
 }
 
@@ -174,16 +174,20 @@ function ItemsSkeleton(props: { mode: ViewMode }) {
       when={props.mode === "grid"}
       fallback={
         <div class="flex w-full flex-col gap-2 p-2 sm:p-4">
-          {[...Array(6)].map(() => (
-            <Skeleton class="h-16 rounded-md" />
-          ))}
+          <Repeat count={6}>
+            {(_) => <Skeleton class="h-16 rounded-md" />}
+          </Repeat>
         </div>
       }
     >
       <div class="flex flex-wrap items-start gap-4 p-2 sm:gap-6 sm:p-4">
-        {[...Array(6)].map((_, i) => (
-          <ListContentTileSkeleton aspect={i % 3 === 2 ? "video" : "poster"} />
-        ))}
+        <For each={[...Array(6)]}>
+          {(_, i) => (
+            <ListContentTileSkeleton
+              aspect={i() % 3 === 2 ? "video" : "poster"}
+            />
+          )}
+        </For>
       </div>
     </Show>
   );

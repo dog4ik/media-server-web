@@ -16,6 +16,7 @@ const MAX_RECONNECT_DELAY = 30_000;
 export class ServerConnection {
   private socket: WebSocket | undefined;
   private reconnectAttempts = 0;
+  private closed = false;
   private reconnectTimeout: ReturnType<typeof setTimeout> | undefined =
     undefined;
 
@@ -38,12 +39,12 @@ export class ServerConnection {
     this.handlers = {};
     this.torrentHandler = undefined;
     this.connectedHandler = undefined;
-    this.connect();
     this.allTorrentsPromise = undefined;
     let { promise, resolve } = Promise.withResolvers<void>();
     this.ready = promise;
     this.readyRes = resolve;
     this.wakeSubscribers = new Set();
+    this.connect();
   }
 
   connect() {
@@ -68,7 +69,7 @@ export class ServerConnection {
   }
 
   private scheduleReconnect() {
-    if (this.reconnectTimeout) return;
+    if (this.closed || this.reconnectTimeout) return;
 
     const delay = Math.min(
       BASE_RECONNECT_DELAY * 2 ** this.reconnectAttempts,
@@ -137,21 +138,39 @@ export class ServerConnection {
     }
   }
 
-  async subscribeTorrents() {
-    await Promise.race([
-      this.ready,
-      new Promise((res) => setTimeout(res, 5_000)).then(() => {
-        throw new UnavailableError("Bittorrent timeout");
-      }),
-    ]);
-    let { promise, resolve } = Promise.withResolvers<Schemas["SessionState"]>();
-    this.allTorrentsPromise = resolve;
-    this.send({ type: "torrentsubscribe" });
-    return await promise;
+  async subscribeTorrents(signal: AbortSignal) {
+    const timeout = AbortSignal.timeout(5_000);
+    const lifetime = AbortSignal.any([signal, timeout]);
+    const snapshot = Promise.withResolvers<Schemas["SessionState"]>();
+    const abort = () =>
+      snapshot.reject(
+        signal.aborted
+          ? signal.reason
+          : new UnavailableError("Bittorrent timeout"),
+      );
+    lifetime.addEventListener("abort", abort, { once: true });
+
+    try {
+      const request = this.ready.then(() => {
+        lifetime.throwIfAborted();
+        this.allTorrentsPromise = snapshot.resolve;
+        this.send({ type: "torrentsubscribe" });
+        return snapshot.promise;
+      });
+      return await Promise.race([request, snapshot.promise]);
+    } finally {
+      lifetime.removeEventListener("abort", abort);
+      if (this.allTorrentsPromise === snapshot.resolve) {
+        this.allTorrentsPromise = undefined;
+      }
+    }
   }
 
   unsubscribeTorrents() {
-    this.send({ type: "torrentunsubscribe" });
+    this.removeTorrentHandler();
+    if (this.socket?.readyState === WebSocket.OPEN) {
+      this.send({ type: "torrentunsubscribe" });
+    }
   }
 
   async trackWatchSession(task_id: string) {
@@ -173,6 +192,7 @@ export class ServerConnection {
   }
 
   close() {
+    this.closed = true;
     if (this.reconnectTimeout) {
       clearTimeout(this.reconnectTimeout);
       this.reconnectTimeout = undefined;

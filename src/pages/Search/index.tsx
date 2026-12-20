@@ -1,5 +1,5 @@
 import { getRouteApi, Link, linkOptions } from "@tanstack/solid-router";
-import { For, Match, Show, Suspense, Switch } from "solid-js";
+import { For, Loading, Match, Show, Switch } from "solid-js";
 import PageTitle from "@/components/PageTitle";
 import ProviderLogo from "@/components/ProviderLogo";
 import { BaseError } from "@/utils/errors";
@@ -94,11 +94,11 @@ export default function SearchPage() {
     <div>
       <PageTitle>Search results for: {search().search}</PageTitle>
       <div>
-        <Suspense fallback={<SearchLoading />}>
+        <Loading fallback={<SearchLoading />}>
           <For fallback={<SearchNoResults />} each={searchResults.latest()}>
             {(res) => <SearchResultRow item={res} />}
           </For>
-        </Suspense>
+        </Loading>
       </div>
     </div>
   );

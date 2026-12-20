@@ -1,10 +1,10 @@
+import Download from "@lucide/solid/icons/download";
+import Search from "@lucide/solid/icons/search";
+import SkipForward from "@lucide/solid/icons/skip-forward";
+import Trash from "@lucide/solid/icons/trash";
 import { getRouteApi, linkOptions } from "@tanstack/solid-router";
 import clsx from "clsx";
-import Download from "lucide-solid/icons/download";
-import Search from "lucide-solid/icons/search";
-import SkipForward from "lucide-solid/icons/skip-forward";
-import Trash from "lucide-solid/icons/trash";
-import { For, Show, Suspense } from "solid-js";
+import { For, Loading, Show } from "solid-js";
 import { EpisodeCard } from "@/components/Cards/EpisodeCard";
 import { ElementsGrid } from "@/components/ElementsGrid";
 import FallbackImage from "@/components/FallbackImage";
@@ -109,14 +109,14 @@ export default function Season(props: Props) {
       <Show when={seasonQuery.latest()}>
         {(season) => (
           <>
-            <Suspense>
+            <Loading>
               <DownloadTorrentModal
                 open={downloadModal()}
                 onClose={() => setDownloadModal(false)}
                 query={props.initialTorrentQuery}
                 content_type="show"
               />
-            </Suspense>
+            </Loading>
             <Show when={season().provider === "local"}>
               <IntrosModal
                 open={introsModal()}

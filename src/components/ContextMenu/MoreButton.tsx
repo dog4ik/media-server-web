@@ -1,7 +1,8 @@
-import EllipsisVertical from "lucide-solid/icons/ellipsis-vertical";
+import EllipsisVertical from "@lucide/solid/icons/ellipsis-vertical";
+import type { JSX } from "@solidjs/web";
 import {
+  createSignal,
   createUniqueId,
-  type JSX,
   onCleanup,
   type ParentProps,
 } from "solid-js";
@@ -34,6 +35,7 @@ function closeWithTransition(el: HTMLElement) {
 
 export function RecursiveRow(props: { title: string } & ParentProps) {
   let submenuId = createUniqueId();
+  const [open, setOpen] = createSignal(false);
   return (
     <li>
       <ExpandRow popoverTarget={submenuId}>{props.title}</ExpandRow>
@@ -46,8 +48,9 @@ position-area: right span-bottom;
 position-try: position-area(left span-bottom), position-area(right span-top), position-area(left span-top);
 `}
         popover
+        onToggle={(event) => setOpen(event.newState === "open")}
       >
-        {props.children}
+        {open() ? props.children : undefined}
       </ul>
     </li>
   );
@@ -99,12 +102,12 @@ anchor-name: --${menuId};
       >
         <EllipsisVertical size={20} />
       </button>
-      {/* biome-ignore lint/a11y/useKeyWithClickEvents: the click handler only dismisses the popover; keyboard dismissal is handled by the document keydown listener registered in onMount */}
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: the click handler only dismisses the popover; keyboard dismissal is handled by the document keydown listener registered in onSettled */}
       <ul
         id={menuId}
         ref={menuRef}
         popover="manual"
-        on:toggle={onToggle}
+        onToggle={onToggle}
         onClick={() => closeWithTransition(menuRef)}
         class={`${menuClass} [view-transition-name:context-menu]`}
         style={`

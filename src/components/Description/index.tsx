@@ -1,6 +1,6 @@
 import { Link, type LinkOptions } from "@tanstack/solid-router";
 import clsx from "clsx";
-import { For, type ParentProps, Show } from "solid-js";
+import { For, type ParentProps, Repeat, Show } from "solid-js";
 import { GenreMap } from "@/lib/genres";
 import { Skeleton } from "@/ui/skeleton";
 import type { Schemas } from "../../utils/serverApi";
@@ -29,14 +29,14 @@ function Addition(props: { data: AdditionalInfo[] }) {
   return (
     <For each={props.data}>
       {(content, i) => {
-        let isLast = i() === props.data.length - 1;
+        const isLast = () => i() === props.data.length - 1;
         return (
           <Show
             when={content.link}
             fallback={
               <>
                 <span class="text-sm">{content.info}</span>
-                <Show when={!isLast}>
+                <Show when={!isLast()}>
                   <span>·</span>
                 </Show>
               </>
@@ -47,7 +47,7 @@ function Addition(props: { data: AdditionalInfo[] }) {
                 <Link {...href()}>
                   <span class="text-base hover:underline">{content.info}</span>
                 </Link>
-                <Show when={!isLast}>
+                <Show when={!isLast()}>
                   <span>·</span>
                 </Show>
               </>
@@ -130,9 +130,7 @@ export function DescriptionSkeleton(props: { direction: ImageDirection }) {
       <div class="w-full flex-col space-y-4">
         <Skeleton class="h-10 w-60" />
         <div class="flex items-center space-x-4">
-          {[...Array(3)].map(() => (
-            <Skeleton class="h-3 w-12" />
-          ))}
+          <Repeat count={3}>{(_) => <Skeleton class="h-3 w-12" />}</Repeat>
         </div>
         <Skeleton class="h-16 w-5/6" />
       </div>

@@ -1,6 +1,6 @@
-import Check from "lucide-solid/icons/check";
-import Feather from "lucide-solid/icons/feather";
-import ZapOff from "lucide-solid/icons/zap-off";
+import Check from "@lucide/solid/icons/check";
+import Feather from "@lucide/solid/icons/feather";
+import ZapOff from "@lucide/solid/icons/zap-off";
 import { createSignal, type ParentProps, Show } from "solid-js";
 import {
   Card,

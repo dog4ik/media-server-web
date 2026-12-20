@@ -36,6 +36,7 @@ type PlaybackConfiguration = {
 
 export class MediaSessionState {
   session?: Session;
+  private closed = false;
 
   configuration: PlaybackConfiguration;
   constructor(
@@ -45,16 +46,31 @@ export class MediaSessionState {
     this.configuration = { audio_track: 0, video_track: 0 };
   }
 
+  private async stop(keepalive: boolean) {
+    const session = this.session;
+    if (!session) return;
+    this.session = undefined;
+    const [response] = await Promise.all([
+      server.DELETE("/api/tasks/watch_session/{id}", {
+        params: { path: { id: session.id } },
+        keepalive,
+      }),
+      session.method.destroy(session.video_element),
+    ]);
+    return response;
+  }
+
+  async close() {
+    this.closed = true;
+    return this.stop(true);
+  }
+
   async start(video_element: HTMLVideoElement) {
-    if (this.session) {
-      await server.DELETE("/api/tasks/watch_session/{id}", {
-        params: { path: { id: this.session.id } },
-      });
-      await this.session.method.destroy(this.session.video_element);
-    }
+    await this.stop(false);
+    if (this.closed) return;
 
     let compatibility = await this.video.videoCompatibility(this.configuration);
-    let session_id: string;
+    if (this.closed) return;
     let can_use_direct_stream =
       compatibility.combined?.supported &&
       this.video.isContainerSupported() &&
@@ -62,20 +78,21 @@ export class MediaSessionState {
         isBrowserVideoTracksSupported()) &&
       (this.configuration.audio_track === 0 || isBrowserAudioTracksSupported());
 
-    if (can_use_direct_stream) {
-      session_id = await this.createDirectSession(video_element);
-      await this.session?.method.attach(
-        video_element,
-        directStreamUrl(this.video.details.id),
-      );
-    } else {
-      session_id = await this.createHlsSession(video_element, compatibility);
-      await this.session?.method.attach(
-        video_element,
-        hlsStreamUrl(session_id),
-      );
+    const sessionId = can_use_direct_stream
+      ? await this.createDirectSession(video_element)
+      : await this.createHlsSession(video_element, compatibility);
+    if (this.closed) {
+      await this.stop(true);
+      return;
     }
-    return session_id;
+
+    await this.session?.method.attach(
+      video_element,
+      can_use_direct_stream
+        ? directStreamUrl(this.video.details.id)
+        : hlsStreamUrl(sessionId),
+    );
+    return sessionId;
   }
 
   private async createDirectSession(video_element: HTMLVideoElement) {

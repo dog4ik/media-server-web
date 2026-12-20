@@ -1,10 +1,10 @@
-import File from "lucide-solid/icons/file";
-import FileImage from "lucide-solid/icons/file-image";
-import FileMusic from "lucide-solid/icons/file-music";
-import FilePlay from "lucide-solid/icons/file-play";
-import FileText from "lucide-solid/icons/file-text";
-import FolderClosed from "lucide-solid/icons/folder-closed";
-import FolderOpen from "lucide-solid/icons/folder-open";
+import File from "@lucide/solid/icons/file";
+import FileImage from "@lucide/solid/icons/file-image";
+import FileMusic from "@lucide/solid/icons/file-music";
+import FilePlay from "@lucide/solid/icons/file-play";
+import FileText from "@lucide/solid/icons/file-text";
+import FolderClosed from "@lucide/solid/icons/folder-closed";
+import FolderOpen from "@lucide/solid/icons/folder-open";
 import { createMemo, Match, Show, Switch } from "solid-js";
 
 type FileType = "video" | "text" | "image" | "audio" | "other";

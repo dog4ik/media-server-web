@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { createSignal, ErrorBoundary, For, Show, Suspense } from "solid-js";
+import { createSignal, Errored, For, Loading, Show } from "solid-js";
 import AddFoldersHelp from "@/components/AddFoldersHelp";
 import { MovieCard, MovieCardSkeleton } from "@/components/Cards/MovieCard";
 import {
@@ -30,7 +30,7 @@ export default function Movies() {
   return (
     <>
       <ContentFilterBar state={filterState()} onChange={setFilterState} />
-      <ErrorBoundary fallback={errorBoundaryFallback("Failed to fetch movies")}>
+      <Errored fallback={errorBoundaryFallback("Failed to fetch movies")}>
         <Show
           when={
             movies.latest() !== undefined && movies.latest()?.data.length === 0
@@ -38,7 +38,7 @@ export default function Movies() {
         >
           <AddFoldersHelp contentType="movie" />
         </Show>
-        <Suspense
+        <Loading
           fallback={
             <ElementsGrid elementSize={250}>
               {[...Array(7)].map(MovieCardSkeleton)}
@@ -65,8 +65,8 @@ export default function Movies() {
               )}
             </For>
           </ElementsGrid>
-        </Suspense>
-      </ErrorBoundary>
+        </Loading>
+      </Errored>
     </>
   );
 }

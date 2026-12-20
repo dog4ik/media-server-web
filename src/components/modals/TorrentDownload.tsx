@@ -1,3 +1,4 @@
+import { Show } from "solid-js";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/ui/dialog";
 import type { Schemas } from "../../utils/serverApi";
 import { TorrentDownloadSteps } from "../TorrentDownload";
@@ -22,11 +23,13 @@ export default function DownloadTorrentModal(props: Props) {
           <DialogHeader>
             <DialogTitle>Download</DialogTitle>
           </DialogHeader>
-          <TorrentDownloadSteps
-            content_hint={{ content_type: props.content_type }}
-            onClose={props.onClose}
-            downloadQuery={props.query}
-          />
+          <Show when={props.open}>
+            <TorrentDownloadSteps
+              content_hint={{ content_type: props.content_type }}
+              onClose={props.onClose}
+              downloadQuery={props.query}
+            />
+          </Show>
         </div>
       </DialogContent>
     </Dialog>

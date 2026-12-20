@@ -1,10 +1,9 @@
 import { useRouter } from "@tanstack/solid-router";
 import {
-  createEffect,
+  createMemo,
   createSignal,
-  ErrorBoundary,
-  onCleanup,
-  onMount,
+  Errored,
+  onSettled,
   type ParentProps,
 } from "solid-js";
 import { ErrorComponent } from "../components/Error";
@@ -21,13 +20,13 @@ export default function PageLayout(props: ParentProps) {
   let updateProgress = () =>
     setScrollProgress(Math.min(window.scrollY / NAVBAR_SCROLL_RANGE, 1));
 
-  onMount(() => {
+  onSettled(() => {
     window.addEventListener("scroll", updateProgress, { passive: true });
     let unsubRendered = router.subscribe("onRendered", updateProgress);
-    onCleanup(() => {
+    return () => {
       window.removeEventListener("scroll", updateProgress);
       unsubRendered();
-    });
+    };
   });
 
   return (
@@ -41,11 +40,11 @@ export default function PageLayout(props: ParentProps) {
       </div>
       <div class="md:pl-32">
         <main class="mx-4 my-3 flex flex-col sm:mx-5">
-          <ErrorBoundary
-            fallback={(err, reset) => <PageError err={err} reset={reset} />}
+          <Errored
+            fallback={(err, reset) => <PageError err={err()} reset={reset} />}
           >
             {props.children}
-          </ErrorBoundary>
+          </Errored>
         </main>
       </div>
     </div>
@@ -54,38 +53,37 @@ export default function PageLayout(props: ParentProps) {
 
 function PageError(props: { err: any; reset: () => void }) {
   let router = useRouter();
-  // Solid's ErrorBoundary never resets itself. Mirror what TanStack's own
+  // Solid's Errored never resets itself. Mirror what TanStack's own
   // CatchBoundary does and clear the error once a navigation resolves, otherwise
   // the boundary would keep showing this page's error on every later route.
-  onMount(() => onCleanup(router.subscribe("onResolved", props.reset)));
+  onSettled(() => router.subscribe("onResolved", props.reset));
   return <ErrorComponent err={props.err} reset={props.reset} />;
 }
 
 function BackdropFilling() {
-  let [{ backdropQuery }] = useBackdropContext();
+  let [{ backdrop }] = useBackdropContext();
 
   // The image element stays mounted and we only animate its opacity, so the
   // backdrop both fades in (when a new image finishes loading) and fades out
   // (when we leave a content page) instead of popping in/out.
-  let visible = () => backdropQuery.isSuccess;
+  let visible = () => !!backdrop();
 
   // Keep the last loaded src painted through the fade-out so there's something to
   // fade. It's only swapped once the next image has fully loaded, so a backdrop
   // that's still loading never shows the previous page's image.
-  let [shownSrc, setShownSrc] = createSignal<string>();
-  createEffect(() => {
-    if (backdropQuery.isSuccess && backdropQuery.data) {
-      setShownSrc(backdropQuery.data.src);
-    }
-  });
+  const shownSrc = createMemo<string | undefined>(
+    (previous) => backdrop()?.src ?? previous,
+  );
 
   return (
     <div class="fixed inset-0 -z-10 size-full">
       <img
         src={shownSrc()}
         alt=""
-        class="h-full w-full object-cover transition-opacity duration-300"
-        classList={{ "opacity-100": visible(), "opacity-0": !visible() }}
+        class={[
+          "h-full w-full object-cover transition-opacity duration-300",
+          { "opacity-100": visible(), "opacity-0": !visible() },
+        ]}
       />
       <div class="hover-hide bg-background/90 fixed inset-0" />
     </div>

@@ -25,7 +25,7 @@ export function ShowCard(props: Props) {
     toggleFixModal(true);
   }
 
-  let imageUrl =
+  const imageUrl = () =>
     props.show.provider === "local"
       ? fullUrl("/api/show/{id}/poster", {
           path: { id: +props.show.provider_id },
@@ -94,7 +94,7 @@ export function ShowCard(props: Props) {
             <FallbackImage
               fluid
               alt="Show poster"
-              srcList={[imageUrl, props.show.poster ?? undefined]}
+              srcList={[imageUrl(), props.show.poster ?? undefined]}
               class="rounded-xl"
               width={312}
               height={415}

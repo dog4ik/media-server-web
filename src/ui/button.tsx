@@ -1,7 +1,7 @@
 import { Root as ButtonPrimitive } from "@kobalte/core/button";
+import type { ComponentProps, ValidComponent } from "@solidjs/web";
 import type { VariantProps } from "cva";
-import type { ComponentProps, ValidComponent } from "solid-js";
-import { splitProps } from "solid-js";
+import { omit } from "solid-js";
 
 import { cva } from "@/lib/cva";
 
@@ -49,11 +49,7 @@ export type ButtonProps<T extends ValidComponent = "button"> = ComponentProps<
 export const Button = <T extends ValidComponent = "button">(
   props: ButtonProps<T>,
 ) => {
-  const [, rest] = splitProps(props as ButtonProps, [
-    "class",
-    "variant",
-    "size",
-  ]);
+  const rest = omit(props as ButtonProps, "class", "variant", "size");
 
   return (
     <ButtonPrimitive

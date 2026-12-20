@@ -1,31 +1,30 @@
 import {
-  type ColumnFiltersState,
-  createSolidTable,
-  type ExpandedState,
-  getCoreRowModel,
-  getExpandedRowModel,
-  getFilteredRowModel,
-  getSortedRowModel,
-  type SortingState,
-  type VisibilityState,
-} from "@tanstack/solid-table";
-import {
   createContext,
   createMemo,
   createSignal,
-  onCleanup,
+  createStore,
   type ParentProps,
+  type StoreSetter,
 } from "solid-js";
-import { createStore, produce, type SetStoreFunction } from "solid-js/store";
-import { TORRENT_TABLE_COLUMNS } from "@/components/Torrent/TorrentTable";
+import {
+  TORRENT_TABLE_COLUMNS,
+  torrentFeatures,
+} from "@/components/Torrent/TorrentTable";
 import { BitField } from "@/lib/bitfield";
 import { useRequiredContext } from "@/lib/context";
+import {
+  type ColumnFiltersState,
+  type ColumnVisibilityState,
+  createTable,
+  type ExpandedState,
+  type RowSelectionState,
+  type SortingState,
+} from "@/lib/solidTable";
 import { hexHash } from "@/utils/formats";
 import { PersistentTableState } from "@/utils/persistent_table_state";
 import { type Schemas, server } from "@/utils/serverApi";
 import type { ServerConnection } from "@/utils/serverStatus";
 import tracing from "@/utils/tracing";
-import { useServerStatus } from "./ServerStatusContext";
 
 type TorrentContextType = ReturnType<typeof createTorrentContext>;
 
@@ -36,49 +35,40 @@ export const useTorrentContext = () =>
 
 export type FilterType = Schemas["DownloadState"]["type"] | "all";
 
-function createTorrentContext(sessionState: TorrentStateManager) {
+function createTorrentContext(sessionState: () => TorrentStateManager) {
   tracing.debug("Creating torrent context");
-  let [{ serverStatus }] = useServerStatus();
-
-  function cleanup() {
-    serverStatus.unsubscribeTorrents();
-  }
-
-  window.addEventListener("beforeunload", cleanup);
-
-  onCleanup(() => {
-    window.removeEventListener("beforeunload", cleanup);
-    cleanup();
-  });
-
   function torrentState(hash: string) {
-    let torrent = sessionState.session.torrents[hash];
+    let torrent = sessionState().session.torrents[hash];
     if (torrent) {
       return torrent;
     }
   }
 
   function sessionStats() {
-    return sessionState.session.session_stats;
+    return sessionState().session.session_stats;
   }
 
   let persistentVisibility = new PersistentTableState("torrent");
-  let data = createMemo(() => Object.values(sessionState.session.torrents));
-  const [rowSelection, setRowSelection] = createSignal({});
-  const [columnVisibility, setColumnVisibility] = createSignal<VisibilityState>(
-    persistentVisibility.loadVisibilityState() ?? {},
-  );
+  let data = createMemo(() => Object.values(sessionState().session.torrents));
+  const [rowSelection, setRowSelection] = createSignal<RowSelectionState>({});
+  const [columnVisibility, setColumnVisibility] =
+    createSignal<ColumnVisibilityState>(
+      persistentVisibility.loadVisibilityState() ?? {},
+    );
 
   const [columnFilters, setColumnFilters] = createSignal<ColumnFiltersState>(
     [],
   );
   const [expanded, setExpanded] = createSignal<ExpandedState>({});
   const [sorting, setSorting] = createSignal<SortingState>([]);
-  let table = createSolidTable({
+  let table = createTable({
+    features: torrentFeatures,
     get data() {
       return data();
     },
     columns: TORRENT_TABLE_COLUMNS,
+    getRowId: (torrent) => torrent.info_hash,
+    getRowCanExpand: () => true,
     state: {
       get sorting() {
         return sorting();
@@ -102,29 +92,18 @@ function createTorrentContext(sessionState: TorrentStateManager) {
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,
     onColumnVisibilityChange: (update) => {
-      setColumnVisibility(update);
-      persistentVisibility.saveVisibilityState(columnVisibility());
+      const next =
+        typeof update === "function" ? update(columnVisibility()) : update;
+      setColumnVisibility(next);
+      persistentVisibility.saveVisibilityState(next);
     },
-    onExpandedChange: (newExpanded) => {
-      const nextExpanded =
-        typeof newExpanded === "function" ? newExpanded({}) : newExpanded;
-      setExpanded(
-        Object.keys(expanded())[0] === Object.keys(nextExpanded)[0]
-          ? {}
-          : nextExpanded,
-      );
-    },
-    autoResetExpanded: true,
-    getCoreRowModel: getCoreRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getExpandedRowModel: getExpandedRowModel(),
+    onExpandedChange: setExpanded,
+    autoResetExpanded: false,
   });
 
   function expandedTorrent() {
-    let index = Object.keys(expanded()).at(0);
-    if (index === undefined) return;
-    return Object.values(sessionState.session.torrents)[+index];
+    const hash = Object.keys(expanded()).at(0);
+    return hash === undefined ? undefined : torrentState(hash);
   }
 
   function batchAction(action: Schemas["Action"], hashes: string[]) {
@@ -144,20 +123,10 @@ type ContextProps = {
   sessionState: TorrentStateManager;
 } & ParentProps;
 
-let _torrentContextValue: ReturnType<typeof createTorrentContext> | undefined;
-
 export function TorrentProvider(props: ContextProps) {
-  tracing.debug("Rendering torrent context provider");
+  const context = createTorrentContext(() => props.sessionState);
 
-  if (!_torrentContextValue) {
-    _torrentContextValue = createTorrentContext(props.sessionState);
-  }
-
-  return (
-    <TorrentContext.Provider value={_torrentContextValue}>
-      {props.children}
-    </TorrentContext.Provider>
-  );
+  return <TorrentContext value={context}>{props.children}</TorrentContext>;
 }
 
 export type ExtendedTorrentState = Omit<
@@ -182,7 +151,7 @@ type ManagerStateType = Omit<Schemas["SessionState"], "torrents"> & {
 
 export class TorrentStateManager {
   session: ManagerStateType;
-  private setSession: SetStoreFunction<ManagerStateType>;
+  private setSession: StoreSetter<ManagerStateType>;
   constructor({ session_stats, torrents }: Schemas["SessionState"]) {
     tracing.debug("State manager constructor start");
     let [session, setSession] = createStore<ManagerStateType>(
@@ -219,19 +188,17 @@ export class TorrentStateManager {
     progress: Schemas["Progress"] | Schemas["SessionState"],
   ) {
     if ("session_stats" in progress) {
-      this.setSession(TorrentStateManager.intoManagerState(progress));
+      this.setSession(() => TorrentStateManager.intoManagerState(progress));
       return;
     }
     if (progress.session_update) {
       this.applySessionUpdate(progress.session_update);
     }
-    this.setSession(
-      "torrents",
-      produce((map) => {
-        TorrentStateManager.applySessionEvents(map, progress.session_events);
-        TorrentStateManager.applyTorrentEvents(map, progress.changed_torrents);
-      }),
-    );
+    this.setSession((draft) => {
+      const map = draft.torrents;
+      TorrentStateManager.applySessionEvents(map, progress.session_events);
+      TorrentStateManager.applyTorrentEvents(map, progress.changed_torrents);
+    });
   }
 
   private static applySessionEvents(
@@ -281,9 +248,15 @@ export class TorrentStateManager {
   }
 
   private applySessionUpdate(update: Schemas["SessionUpdate"]) {
-    this.setSession("session_stats", "connected_peers", update.connected_peers);
-    this.setSession("session_stats", "download_speed", update.download_speed);
-    this.setSession("session_stats", "upload_speed", update.upload_speed);
+    this.setSession((draft) => {
+      draft.session_stats.connected_peers = update.connected_peers;
+    });
+    this.setSession((draft) => {
+      draft.session_stats.download_speed = update.download_speed;
+    });
+    this.setSession((draft) => {
+      draft.session_stats.upload_speed = update.upload_speed;
+    });
   }
 }
 

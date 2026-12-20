@@ -1,21 +1,24 @@
+import ArrowDown from "@lucide/solid/icons/arrow-down";
+import ArrowUp from "@lucide/solid/icons/arrow-up";
+import ArrowUpDown from "@lucide/solid/icons/arrow-up-down";
+import X from "@lucide/solid/icons/x";
 import { Link } from "@tanstack/solid-router";
-import {
-  type Column,
-  type ColumnDef,
-  createSolidTable,
-  flexRender,
-  getCoreRowModel,
-  getSortedRowModel,
-  type SortingState,
-} from "@tanstack/solid-table";
-import ArrowDown from "lucide-solid/icons/arrow-down";
-import ArrowUp from "lucide-solid/icons/arrow-up";
-import ArrowUpDown from "lucide-solid/icons/arrow-up-down";
-import X from "lucide-solid/icons/x";
 import { createSignal, For, Match, Show, Switch } from "solid-js";
 import FallbackImage from "@/components/FallbackImage";
 import { cn } from "@/lib/cn";
 import type { ExtendedListContent } from "@/lib/lists";
+import {
+  type Column,
+  type ColumnDef,
+  columnVisibilityFeature,
+  createSortedRowModel,
+  createTable,
+  flexRender,
+  rowSortingFeature,
+  type SortingState,
+  sortFns,
+  tableFeatures,
+} from "@/lib/solidTable";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import {
@@ -28,13 +31,20 @@ import {
 } from "@/ui/table";
 import { formatDuration } from "@/utils/formats";
 
+const listFeatures = tableFeatures({
+  columnVisibilityFeature,
+  rowSortingFeature,
+  sortFns,
+  sortedRowModel: createSortedRowModel(),
+});
+
 type Props = {
   items: ExtendedListContent[];
   onRemove: (item: ExtendedListContent) => void;
 };
 
 function SortableHeader(props: {
-  column: Column<ExtendedListContent, unknown>;
+  column: Column<typeof listFeatures, ExtendedListContent, unknown>;
   title: string;
 }) {
   return (
@@ -91,7 +101,7 @@ function formatDate(date: string | undefined) {
 export function ListContentTable(props: Props) {
   let [sorting, setSorting] = createSignal<SortingState>([]);
 
-  let columns: ColumnDef<ExtendedListContent>[] = [
+  let columns: ColumnDef<typeof listFeatures, ExtendedListContent>[] = [
     {
       id: "poster",
       enableSorting: false,
@@ -214,7 +224,8 @@ export function ListContentTable(props: Props) {
     },
   ];
 
-  let table = createSolidTable({
+  let table = createTable({
+    features: listFeatures,
     get data() {
       return props.items;
     },
@@ -225,8 +236,6 @@ export function ListContentTable(props: Props) {
       },
     },
     onSortingChange: setSorting,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
   });
 
   return (

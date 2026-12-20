@@ -1,4 +1,4 @@
-import HardDrive from "lucide-solid/icons/hard-drive";
+import HardDrive from "@lucide/solid/icons/hard-drive";
 import { Match, Switch } from "solid-js";
 import type { Schemas } from "../utils/serverApi";
 

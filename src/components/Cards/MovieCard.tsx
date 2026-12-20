@@ -27,7 +27,7 @@ export function MovieCard(props: Props) {
     toggleFixModal(true);
   }
 
-  let localUrl =
+  const localUrl = () =>
     props.movie.provider === "local"
       ? fullUrl("/api/movie/{id}/poster", {
           path: { id: +props.movie.provider_id },
@@ -121,7 +121,7 @@ export function MovieCard(props: Props) {
             <FallbackImage
               fluid
               alt="Movie poster"
-              srcList={[localUrl, props.movie.poster ?? undefined]}
+              srcList={[localUrl(), props.movie.poster ?? undefined]}
               class="rounded-xl"
               width={312}
               height={415}

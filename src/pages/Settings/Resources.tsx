@@ -1,16 +1,10 @@
+import Film from "@lucide/solid/icons/film";
+import Gauge from "@lucide/solid/icons/gauge";
+import HardDrive from "@lucide/solid/icons/hard-drive";
+import Tv from "@lucide/solid/icons/tv";
+import type { JSX } from "@solidjs/web";
 import { cx } from "cva";
-import Film from "lucide-solid/icons/film";
-import Gauge from "lucide-solid/icons/gauge";
-import HardDrive from "lucide-solid/icons/hard-drive";
-import Tv from "lucide-solid/icons/tv";
-import {
-  createMemo,
-  ErrorBoundary,
-  For,
-  type JSX,
-  Show,
-  Suspense,
-} from "solid-js";
+import { createMemo, Errored, For, Loading, Show } from "solid-js";
 import { errorBoundaryFallback } from "@/components/Error";
 import { DriveCard } from "@/components/Resources/DriveCard";
 import { MediaDirCard } from "@/components/Resources/MediaDirCard";
@@ -32,15 +26,15 @@ export function ResourcesPage() {
 
   return (
     <div class="flex max-w-5xl flex-col gap-8 p-5">
-      <ErrorBoundary
+      <Errored
         fallback={errorBoundaryFallback("Failed to load resource usage")}
       >
-        <Suspense fallback={<DashboardSkeleton />}>
+        <Loading fallback={<DashboardSkeleton />}>
           <Show when={resources.data}>
             {(data) => <ResourcesDashboard resources={data()} />}
           </Show>
-        </Suspense>
-      </ErrorBoundary>
+        </Loading>
+      </Errored>
       <section>
         <SectionSubTitle name="Transcoded variants" />
         <TranscodedVariantsList />

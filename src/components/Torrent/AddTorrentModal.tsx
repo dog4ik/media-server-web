@@ -1,7 +1,7 @@
-import CircleAlert from "lucide-solid/icons/circle-alert";
-import Plus from "lucide-solid/icons/plus";
+import CircleAlert from "@lucide/solid/icons/circle-exclamation-point";
+import Plus from "@lucide/solid/icons/plus";
+import type { JSX } from "@solidjs/web";
 import { createSignal, Show } from "solid-js";
-import type { JSX } from "solid-js/h/jsx-runtime";
 import { FilePicker } from "@/components/FilePicker";
 import { Alert, AlertDescription } from "@/ui/alert";
 import { Button } from "@/ui/button";

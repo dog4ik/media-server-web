@@ -1,7 +1,7 @@
 import { Collapsible as CollapsiblePrimitive } from "@kobalte/core/collapsible";
+import type { ComponentProps, ValidComponent } from "@solidjs/web";
 import { cx } from "cva";
-import type { ComponentProps, ValidComponent } from "solid-js";
-import { splitProps } from "solid-js";
+import { omit } from "solid-js";
 
 export type CollapsibleProps<T extends ValidComponent = "div"> = ComponentProps<
   typeof CollapsiblePrimitive<T>
@@ -30,7 +30,7 @@ export type CollapsibleContentProps<T extends ValidComponent = "button"> =
 export const CollapsibleContent = <T extends ValidComponent = "button">(
   props: CollapsibleContentProps<T>,
 ) => {
-  const [, rest] = splitProps(props as CollapsibleContentProps, ["class"]);
+  const rest = omit(props as CollapsibleContentProps, "class");
 
   return (
     <CollapsiblePrimitive.Content

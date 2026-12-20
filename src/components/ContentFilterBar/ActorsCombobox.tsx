@@ -1,5 +1,5 @@
-import X from "lucide-solid/icons/x";
-import { For, Show, Suspense } from "solid-js";
+import X from "@lucide/solid/icons/x";
+import { createMemo, createSignal, For, Loading, latest, Show } from "solid-js";
 import { Badge } from "@/ui/badge";
 import {
   Combobox,
@@ -12,8 +12,9 @@ import {
   ComboboxTrigger,
 } from "@/ui/combobox";
 import { extendActor } from "@/utils/library";
-import { queryApi } from "@/utils/queryApi";
+import { queryApi, queryClient } from "@/utils/queryApi";
 import type { Schemas } from "@/utils/serverApi";
+import useDebounce from "@/utils/useDebounce";
 import FallbackImage from "../FallbackImage";
 
 type Props = {
@@ -21,24 +22,50 @@ type Props = {
 };
 
 export function ActorsCombobox(props: Props) {
-  let actors = queryApi.useQuery(
-    "get",
-    "/api/actor/list",
-    () => ({
-      params: { query: { take: 200, search: "" } },
-    }),
-    () => ({
-      placeholderData: (previousData, _) => previousData,
-    }),
+  const [, search, setSearch] = useDebounce(250, () => "");
+  const actors = createMemo(() => {
+    const term = search();
+    return queryClient
+      .fetchQuery(
+        queryApi.queryOptions("get", "/api/actor/list", () => ({
+          params: { query: { take: 24, search: term } },
+        }))(),
+      )
+      .then(
+        ({ data }) => data,
+        () => [],
+      );
+  });
+  const [selectedActors, setSelectedActors] = createSignal<Schemas["Actor"][]>(
+    [],
   );
+  const options = createMemo(() => {
+    const selected = selectedActors();
+    const selectedIds = new Set(selected.map((actor) => actor.local?.id));
+    const suggestions = latest(actors)?.filter(
+      (actor) => !selectedIds.has(actor.local?.id),
+    );
+    return [...selected, ...(suggestions ?? [])];
+  });
+
   return (
-    <Suspense>
-      <Show when={actors.data}>
-        {(res) => (
+    <Loading>
+      <Show when={options()}>
+        {(suggestions) => (
           <Combobox
-            options={res().data}
+            options={suggestions()}
             multiple
-            onChange={(v) => props.onFilter(v.map((v) => v.local?.id!))}
+            value={selectedActors()}
+            onInputChange={(value) => setSearch(value.trim())}
+            defaultFilter={() => true}
+            onChange={(actors) => {
+              setSelectedActors(actors);
+              props.onFilter(
+                actors.length
+                  ? actors.map((actor) => actor.local!.id)
+                  : undefined,
+              );
+            }}
             optionValue={(v) => v.local?.id!}
             optionTextValue="name"
             triggerMode="focus"
@@ -92,6 +119,6 @@ export function ActorsCombobox(props: Props) {
           </Combobox>
         )}
       </Show>
-    </Suspense>
+    </Loading>
   );
 }

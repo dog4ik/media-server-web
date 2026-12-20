@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { createSignal, ErrorBoundary, For, Show, Suspense } from "solid-js";
+import { createSignal, Errored, For, Loading, Show } from "solid-js";
 import AddFoldersHelp from "@/components/AddFoldersHelp";
 import {
   ContentFilterBar,
@@ -34,7 +34,7 @@ export default function Shows() {
           setFilterState(s);
         }}
       />
-      <ErrorBoundary fallback={errorBoundaryFallback("Failed to fetch shows")}>
+      <Errored fallback={errorBoundaryFallback("Failed to fetch shows")}>
         <Show
           when={
             shows.latest() !== undefined && shows.latest()?.data.length === 0
@@ -43,7 +43,7 @@ export default function Shows() {
           <AddFoldersHelp contentType="show" />
         </Show>
         <ElementsGrid elementSize={250}>
-          <Suspense fallback={[...Array(7)].map(ShowCardSkeleton)}>
+          <Loading fallback={[...Array(7)].map(ShowCardSkeleton)}>
             <For each={shows.data?.data}>
               {(show) => (
                 <div
@@ -55,9 +55,9 @@ export default function Shows() {
                 </div>
               )}
             </For>
-          </Suspense>
+          </Loading>
         </ElementsGrid>
-      </ErrorBoundary>
+      </Errored>
     </>
   );
 }

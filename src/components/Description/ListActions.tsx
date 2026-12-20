@@ -1,6 +1,6 @@
-import Check from "lucide-solid/icons/check";
-import Clock from "lucide-solid/icons/clock";
-import Heart from "lucide-solid/icons/heart";
+import Check from "@lucide/solid/icons/check";
+import Clock from "@lucide/solid/icons/clock";
+import Heart from "@lucide/solid/icons/heart";
 import { Show } from "solid-js";
 import Icon from "@/components/ui/Icon";
 import { useNotifications } from "@/context/NotificationContext";
