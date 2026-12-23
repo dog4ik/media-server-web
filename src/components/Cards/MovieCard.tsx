@@ -3,6 +3,7 @@ import { createMemo, Show } from "solid-js";
 import { AddToListMenu } from "@/components/Lists/AddToListMenu";
 import { useMediaNotifications } from "@/context/NotificationContext";
 import { invalidateListQueries, movieListItems } from "@/lib/lists";
+import { useResetMetadata } from "@/lib/metadata";
 import { Skeleton } from "@/ui/skeleton";
 import type { ExtendedMovie } from "@/utils/library";
 import { queryApi } from "@/utils/queryApi";
@@ -98,6 +99,10 @@ export function MovieCard(props: Props) {
   let notificator = useMediaNotifications();
 
   let notify = (message: string) => notificator(props.movie, message);
+  let resetMetadata = useResetMetadata(
+    "/api/movie/{id}/reset_metadata",
+    notify,
+  );
 
   let onWatchStatusChange = (message: string) => {
     notify(message);
@@ -190,6 +195,16 @@ export function MovieCard(props: Props) {
             />
             <Show when={props.movie.provider === "local"}>
               <MenuRow onClick={handleFix}>Fix metadata</MenuRow>
+              <MenuRow
+                disabled={resetMetadata.isPending}
+                onClick={() =>
+                  resetMetadata.mutate({
+                    params: { path: { id: +props.movie.provider_id } },
+                  })
+                }
+              >
+                Reset metadata
+              </MenuRow>
               <MenuRow
                 variant="destructive"
                 onClick={() =>

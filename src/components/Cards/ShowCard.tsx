@@ -3,6 +3,7 @@ import { createMemo, Show } from "solid-js";
 import { AddToListMenu } from "@/components/Lists/AddToListMenu";
 import { useMediaNotifications } from "@/context/NotificationContext";
 import { invalidateListQueries, showListItems } from "@/lib/lists";
+import { useResetMetadata } from "@/lib/metadata";
 import { Skeleton } from "@/ui/skeleton";
 import { extendShow } from "@/utils/library";
 import { queryApi } from "@/utils/queryApi";
@@ -72,6 +73,7 @@ export function ShowCard(props: Props) {
   let notificator = useMediaNotifications();
   let notify = (message: string) =>
     notificator(extendShow(props.show), message);
+  let resetMetadata = useResetMetadata("/api/show/{id}/reset_metadata", notify);
 
   let likedList = () => props.show.local?.lists.find((l) => l.kind === "saved");
   let watchList = () =>
@@ -167,6 +169,16 @@ export function ShowCard(props: Props) {
             />
             <Show when={props.show.provider === "local"}>
               <MenuRow onClick={handleFix}>Fix metadata</MenuRow>
+              <MenuRow
+                disabled={resetMetadata.isPending}
+                onClick={() =>
+                  resetMetadata.mutate({
+                    params: { path: { id: +props.show.provider_id } },
+                  })
+                }
+              >
+                Reset metadata
+              </MenuRow>
               <MenuRow
                 variant="destructive"
                 onClick={() =>

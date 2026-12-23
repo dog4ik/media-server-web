@@ -3,6 +3,7 @@ import type { ParentProps } from "solid-js";
 import { cn } from "@/utils/cn";
 
 type RowProps = {
+  disabled?: boolean;
   onClick?: () => void;
   variant?: "default" | "destructive";
 };
@@ -14,8 +15,10 @@ export function MenuRow(props: RowProps & ParentProps) {
   return (
     <button
       type="button"
+      disabled={props.disabled}
       class={cn(
         rowClass,
+        "disabled:cursor-not-allowed disabled:opacity-50",
         props.variant === "destructive"
           ? "text-destructive hover:bg-destructive/10 focus-visible:bg-destructive/10"
           : "hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground",
