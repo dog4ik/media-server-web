@@ -58,12 +58,15 @@ export function InferredInput<T extends InputPropType>(props: InputProps<T>) {
   return (
     <Switch>
       <Match when={typeof props.value === "string"}>
-        <TextField class="w-full max-w-xs">
+        <TextField
+          class="w-full max-w-xs"
+          value={props.value as string}
+          disabled={props.disabled}
+          onChange={(value) => props.onInput(value as T)}
+        >
           <TextFieldInput
-            value={props.value as string}
-            disabled={props.disabled}
+            aria-label={props.label}
             placeholder={props.placeholder}
-            onInput={(e) => props.onInput(e.currentTarget.value as T)}
           />
         </TextField>
       </Match>

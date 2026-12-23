@@ -747,23 +747,6 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
-    "/api/reset_metadata/{metadata_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Reset content's metadata */
-        post: operations["reset_metadata"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/resources": {
         parameters: {
             query?: never;
@@ -776,6 +759,23 @@ export type paths = {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/resources/tmp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Clear tmp data */
+        delete: operations["clear_tmp"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2083,6 +2083,18 @@ export type components = {
             env_value: boolean;
             /** @enum {string} */
             key: "upnp_enabled";
+            require_restart: boolean;
+        } | {
+            /** @description Name of the media server during UPnP discovery */
+            cli_value: string;
+            /** @description Name of the media server during UPnP discovery */
+            config_value: string;
+            /** @description Name of the media server during UPnP discovery */
+            default_value: string;
+            /** @description Name of the media server during UPnP discovery */
+            env_value: string;
+            /** @enum {string} */
+            key: "upnp_friendly_name";
             require_restart: boolean;
         } | {
             /**
@@ -5030,42 +5042,39 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Id of the movie that needs to be fixed */
-                id: string;
+                id: number;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
+            /** @description Successfully reset movie metadata */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-        };
-    };
-    reset_metadata: {
-        parameters: {
-            query: {
-                content_type: "movie" | "show";
-            };
-            header?: never;
-            path: {
-                /** @description Id of the content that needs to be fixed */
-                metadata_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Content is not found */
+            /** @description Movie is not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppError"];
+                };
+            };
+            /** @description A video changed during reset */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppError"];
+                };
+            };
+            /** @description A movie title could not be matched or no movie provider is configured */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5091,6 +5100,23 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Resources"];
                 };
+            };
+        };
+    };
+    clear_tmp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -70,6 +70,7 @@ function GeneralSettings() {
               )}
             </Show>
             <SmartSetting setting="upnp_enabled" />
+            <SmartSetting setting="upnp_friendly_name" />
             <SmartSetting setting="hw_accel" />
             <SmartSetting setting="intro_min_duration" />
           </div>

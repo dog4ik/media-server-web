@@ -111,6 +111,11 @@ export const SETTINGS: Settings = {
     name: "upnp_enabled",
     long_name: "Enable UPnP discovery",
   },
+  upnp_friendly_name: {
+    description: "Name of the media server during UPnP discovery",
+    name: "upnp_friendly_name",
+    long_name: "UPnP friendly name",
+  },
   upnp_ttl: {
     description:
       'Time to live of SSDP packet. (Indicates allowed amount of ip routing "hops")',

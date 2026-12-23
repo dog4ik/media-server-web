@@ -413,12 +413,15 @@ export default function createClient<
           mutationFn: async (init) => {
             const mth = method.toUpperCase() as Uppercase<typeof method>;
             const fn = client[mth] as ClientMethod<Paths, typeof method, Media>;
-            const { data, error } = await fn(
+            const { data, error, response } = await fn(
               path,
               init as InitWithUnknowns<typeof init>,
             );
             if (error) {
               throw error;
+            }
+            if (!response.ok) {
+              throw new Error(`Request failed (${response.status})`);
             }
 
             return data as Exclude<typeof data, undefined>;
