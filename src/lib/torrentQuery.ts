@@ -5,7 +5,7 @@ type Provider = Schemas["TorrentIndexIdentifier"];
 
 // TPB does not like some characters in the titles
 function sanitizeTpbTitle(title: string) {
-  for (const char of [":", "-"]) {
+  for (const char of [":", "-", "'"]) {
     title = title.replaceAll(char, "");
   }
   return title;
