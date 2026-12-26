@@ -31,14 +31,7 @@ import { queryClient } from "./queryApi";
 // node_modules layout), so the few helper types we need are inlined here. They match
 // the upstream definitions exactly.
 type HttpMethod =
-  | "get"
-  | "put"
-  | "post"
-  | "delete"
-  | "options"
-  | "head"
-  | "patch"
-  | "trace";
+  "get" | "put" | "post" | "delete" | "options" | "head" | "patch" | "trace";
 type MediaType = `${string}/${string}`;
 type PathsWithMethod<Paths extends {}, PathnameMethod extends HttpMethod> = {
   [Pathname in keyof Paths]: Paths[Pathname] extends {

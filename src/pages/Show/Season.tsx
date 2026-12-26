@@ -12,6 +12,7 @@ import promptConfirm from "@/components/modals/ConfirmationModal";
 import { IntrosModal } from "@/components/modals/IntrosModal";
 import DownloadTorrentModal from "@/components/modals/TorrentDownload";
 import Icon from "@/components/ui/Icon";
+import type { TorrentQueries } from "@/lib/torrentQuery";
 import { Skeleton } from "@/ui/skeleton";
 import {
   extendEpisode,
@@ -20,7 +21,7 @@ import {
   posterList,
 } from "@/utils/library";
 import { queryApi } from "@/utils/queryApi";
-import { type Schemas, server } from "@/utils/serverApi";
+import { server } from "@/utils/serverApi";
 import useToggle from "@/utils/useToggle";
 
 const POSTER_WIDTH = 57;
@@ -47,7 +48,7 @@ async function deleteContent<T extends Media>(content: T) {
 
 type Props = {
   season: number;
-  initialTorrentQuery: (provider: Schemas["TorrentIndexIdentifier"]) => string;
+  torrentQueries: TorrentQueries;
   showId: string;
   localShowId?: number;
   canDetectIntros: boolean;
@@ -113,7 +114,7 @@ export default function Season(props: Props) {
               <DownloadTorrentModal
                 open={downloadModal()}
                 onClose={() => setDownloadModal(false)}
-                query={props.initialTorrentQuery}
+                queries={props.torrentQueries}
                 content_type="show"
               />
             </Loading>

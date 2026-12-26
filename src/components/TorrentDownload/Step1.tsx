@@ -1,7 +1,6 @@
 import ArrowDown from "@lucide/solid/icons/arrow-down";
 import ArrowUp from "@lucide/solid/icons/arrow-up";
 import Magnet from "@lucide/solid/icons/magnet";
-import clsx from "clsx";
 import {
   createMemo,
   createSignal,
@@ -22,6 +21,7 @@ import {
   tagLabel,
   tierClass,
 } from "@/lib/torrentAttributes";
+import type { TorrentQueries } from "@/lib/torrentQuery";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Skeleton } from "@/ui/skeleton";
@@ -46,6 +46,7 @@ const PROVIDER_TAB_LABEL: Record<Schemas["TorrentIndexIdentifier"], string> = {
 };
 
 const UNKNOWN_RESOLUTION = "Unknown";
+const EMPTY_RESULTS: readonly Schemas["Torrent"][] = [];
 
 function torrentResolution(torrent: Schemas["Torrent"]): string {
   return torrent.identifier?.attributes.resolution ?? UNKNOWN_RESOLUTION;
@@ -53,7 +54,7 @@ function torrentResolution(torrent: Schemas["Torrent"]): string {
 
 type Props = {
   onSelect: (magnetLink: string) => void;
-  downloadQuery: (provider: Schemas["TorrentIndexIdentifier"]) => string;
+  downloadQueries: TorrentQueries;
   contentHint?: Schemas["DownloadContentHint"];
 };
 
@@ -222,7 +223,7 @@ function RowSkeleton() {
   );
 }
 
-function FilterChip(props: {
+function SearchChip(props: {
   active: boolean;
   onClick: () => void;
   children: string;
@@ -230,12 +231,15 @@ function FilterChip(props: {
   return (
     <button
       type="button"
-      class={clsx(
-        "cursor-pointer rounded-md border px-2 py-0.5 text-xs font-medium transition-colors",
-        props.active
-          ? "border-transparent bg-primary text-primary-foreground"
-          : "border-input text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-      )}
+      aria-pressed={`${props.active}`}
+      class={[
+        "max-w-full cursor-pointer truncate rounded-md border px-2 py-0.5 text-xs font-medium transition-colors",
+        {
+          "border-transparent bg-primary text-primary-foreground": props.active,
+          "border-input text-muted-foreground hover:bg-accent hover:text-accent-foreground":
+            !props.active,
+        },
+      ]}
       onClick={() => props.onClick()}
     >
       {props.children}
@@ -248,8 +252,9 @@ export default function Step1(props: Props) {
     createSignal<Schemas["TorrentIndexIdentifier"]>("tpb");
   let [resolutionFilter, setResolutionFilter] = createSignal<string>();
 
-  let [query, deferredQuery, setQuery] = useDebounce(300, () =>
-    props.downloadQuery("tpb"),
+  let [query, deferredQuery, setQuery] = useDebounce(
+    300,
+    () => props.downloadQueries("tpb").initial,
   );
 
   let latestSelection = 0;
@@ -263,14 +268,18 @@ export default function Step1(props: Props) {
     if (selectedProvider() !== provider) {
       tracing.trace(`Changing selected provider to: ${provider}`);
       setSelectedProvider(provider);
-      setResolutionFilter(undefined);
-      setQuery(props.downloadQuery(provider), { immediate: true });
+      handleQueryChange(props.downloadQueries(provider).initial, {
+        immediate: true,
+      });
     }
   }
 
-  function handleQueryChange(newQuery: string) {
+  function handleQueryChange(
+    newQuery: string,
+    options?: { immediate?: boolean },
+  ) {
     setResolutionFilter(undefined);
-    setQuery(newQuery);
+    setQuery(newQuery, options);
   }
 
   let torrentSearch = queryApi.useQuery(
@@ -292,7 +301,11 @@ export default function Step1(props: Props) {
     }),
   );
 
-  const torrents = () => torrentSearch.latest() ?? [];
+  let torrents = createMemo(() => {
+    let results = torrentSearch.latest();
+    if (results?.length) return results;
+    return EMPTY_RESULTS;
+  });
 
   let resolutionBuckets = createMemo(() => {
     let counts = new Map<string, number>();
@@ -351,17 +364,37 @@ export default function Step1(props: Props) {
             </For>
           </fieldset>
         </div>
+        <fieldset
+          aria-label="Suggested searches"
+          class="flex min-w-0 flex-wrap items-center gap-2"
+        >
+          <span class="text-muted-foreground text-xs" aria-hidden="true">
+            Suggested searches
+          </span>
+          <For each={props.downloadQueries(selectedProvider()).suggestions}>
+            {(suggestion) => (
+              <SearchChip
+                active={query() === suggestion}
+                onClick={() =>
+                  handleQueryChange(suggestion, { immediate: true })
+                }
+              >
+                {suggestion}
+              </SearchChip>
+            )}
+          </For>
+        </fieldset>
         <Show when={resolutionBuckets().length > 1}>
           <div class="flex flex-wrap items-center gap-2">
-            <FilterChip
+            <SearchChip
               active={!resolutionFilter()}
               onClick={() => setResolutionFilter(undefined)}
             >
               {`All (${torrentSearch.latest()?.length ?? 0})`}
-            </FilterChip>
+            </SearchChip>
             <For each={resolutionBuckets()}>
               {([label, count]) => (
-                <FilterChip
+                <SearchChip
                   active={resolutionFilter() === label}
                   onClick={() =>
                     setResolutionFilter((current) =>
@@ -370,7 +403,7 @@ export default function Step1(props: Props) {
                   }
                 >
                   {`${label} (${count})`}
-                </FilterChip>
+                </SearchChip>
               )}
             </For>
           </div>

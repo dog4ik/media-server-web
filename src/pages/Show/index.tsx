@@ -91,7 +91,9 @@ export default function ShowPage() {
                 <DownloadTorrentModal
                   open={downloadModal()}
                   onClose={() => setDownloadModal(false)}
-                  query={(p) => torrentQuery.SHOW_FORMATTER[p](show())}
+                  queries={(provider) =>
+                    torrentQuery.titleQueries(provider, show())
+                  }
                   content_type="show"
                 />
               </Loading>
@@ -160,8 +162,8 @@ export default function ShowPage() {
               <Season
                 season={season()}
                 localShowId={show.data?.local?.id}
-                initialTorrentQuery={(p) =>
-                  torrentQuery.SEASON_FORMATTER[p](show.latest()!, season())
+                torrentQueries={(provider) =>
+                  torrentQuery.seasonQueries(provider, show.latest()!, season())
                 }
                 showId={params().id}
                 canDetectIntros={true}

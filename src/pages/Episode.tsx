@@ -169,8 +169,12 @@ export default function Episode() {
               <DownloadTorrentModal
                 open={torrentModal()}
                 onClose={() => setTorrentModal(false)}
-                query={(p) =>
-                  torrentQuery.EPISODE_FORMATTER[p](showData(), episodeData())
+                queries={(provider) =>
+                  torrentQuery.episodeQueries(
+                    provider,
+                    showData(),
+                    episodeData(),
+                  )
                 }
                 content_type="show"
               />

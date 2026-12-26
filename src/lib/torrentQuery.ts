@@ -2,6 +2,14 @@ import { formatSE } from "@/utils/formats";
 import type { Schemas } from "@/utils/serverApi";
 
 type Provider = Schemas["TorrentIndexIdentifier"];
+type TitledMedia = Pick<Schemas["Show"], "title" | "locale_metadata">;
+
+type SearchQueries = {
+  initial: string;
+  suggestions: string[];
+};
+
+export type TorrentQueries = (provider: Provider) => SearchQueries;
 
 // TPB does not like some characters in the titles
 function sanitizeTpbTitle(title: string) {
@@ -11,43 +19,59 @@ function sanitizeTpbTitle(title: string) {
   return title;
 }
 
-export const EPISODE_FORMATTER: Record<
-  Provider,
-  (show: Schemas["Show"], episode: Schemas["Episode"]) => string
-> = {
-  tpb: (show, episode) =>
-    `${sanitizeTpbTitle(show.title)} S${formatSE(episode.season_number)}E${formatSE(episode.number)}`,
-  rutracker: (show, episode) =>
-    `${show.locale_metadata?.original_title ?? show.title} Сезон: ${episode.season_number}`,
-  nyaa: (show, episode) =>
-    `${show.title} S${formatSE(episode.season_number)}E${formatSE(episode.number)}`,
-};
+function searchTitles(provider: Provider, media: TitledMedia) {
+  let title = media.title.trim();
+  let originalTitle = media.locale_metadata?.original_title?.trim() || title;
+  if (provider === "tpb") {
+    return {
+      title: sanitizeTpbTitle(title),
+      originalTitle: sanitizeTpbTitle(originalTitle),
+    };
+  }
+  return { title, originalTitle };
+}
 
-export const SEASON_FORMATTER: Record<
-  Provider,
-  (show: Schemas["Show"], season: number) => string
-> = {
-  tpb: (show, season) => `${sanitizeTpbTitle(show.title)} Season ${season}`,
-  rutracker: (show, season) =>
-    `${show.locale_metadata?.original_title ?? show.title} Сезон: ${season}`,
-  nyaa: (show, season) => `${show.title} S${formatSE(season)}`,
-};
+export function titleQueries(
+  provider: Provider,
+  media: TitledMedia,
+): SearchQueries {
+  let { title, originalTitle } = searchTitles(provider, media);
+  let initial = originalTitle;
+  if (provider === "tpb") initial = title;
+  return { initial, suggestions: [...new Set([originalTitle, title])] };
+}
 
-export const SHOW_FORMATTER: Record<
-  Provider,
-  (show: Schemas["Show"]) => string
-> = {
-  tpb: (show) => `${sanitizeTpbTitle(show.title)}`,
-  rutracker: (show) => `${show.locale_metadata?.original_title ?? show.title}`,
-  nyaa: (show) => `${show.locale_metadata?.original_title ?? show.title}`,
-};
+export function seasonQueries(
+  provider: Provider,
+  show: TitledMedia,
+  season: number,
+): SearchQueries {
+  let { title, originalTitle } = searchTitles(provider, show);
+  let longSeason = `Season ${season}`;
+  let shortSeason = `S${formatSE(season)}`;
+  let initial = `${title} ${longSeason}`;
+  if (provider === "rutracker") {
+    initial = `${originalTitle} Сезон: ${season}`;
+  } else if (provider === "nyaa") {
+    initial = `${title} ${shortSeason}`;
+  }
+  let suggestions = [...new Set([originalTitle, title])].flatMap((name) => [
+    `${name} ${longSeason}`,
+    `${name} ${shortSeason}`,
+  ]);
+  return { initial, suggestions };
+}
 
-export const MOVIE_FORMATTER: Record<
-  Provider,
-  (show: Schemas["Movie"]) => string
-> = {
-  tpb: (movie) => `${sanitizeTpbTitle(movie.title)}`,
-  rutracker: (movie) =>
-    `${movie.locale_metadata?.original_title ?? movie.title}`,
-  nyaa: (movie) => `${movie.locale_metadata?.original_title ?? movie.title}`,
-};
+export function episodeQueries(
+  provider: Provider,
+  show: TitledMedia,
+  episode: Pick<Schemas["Episode"], "season_number" | "number">,
+): SearchQueries {
+  let { title, originalTitle } = searchTitles(provider, show);
+  let code = `S${formatSE(episode.season_number)}E${formatSE(episode.number)}`;
+  let titleQuery = `${title} ${code}`;
+  let originalQuery = `${originalTitle} ${code}`;
+  let initial = titleQuery;
+  if (provider === "rutracker") initial = originalQuery;
+  return { initial, suggestions: [...new Set([originalQuery, titleQuery])] };
+}

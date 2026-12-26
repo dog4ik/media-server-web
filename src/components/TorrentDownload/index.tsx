@@ -1,6 +1,7 @@
 import { createMemo, createSignal, Match, Show, Switch } from "solid-js";
 import { useNotifications } from "@/context/NotificationContext";
 import { torrentFilesIndex } from "@/lib/torrentContent";
+import type { TorrentQueries } from "@/lib/torrentQuery";
 import { Button } from "@/ui/button";
 import { queryApi } from "@/utils/queryApi";
 import { formatSize } from "../../utils/formats";
@@ -33,7 +34,7 @@ function StepLoading(props: StepLoadingProps) {
 
 type Props = {
   onClose: () => void;
-  downloadQuery: (provider: Schemas["TorrentIndexIdentifier"]) => string;
+  downloadQueries: TorrentQueries;
   content_hint?: Schemas["DownloadContentHint"];
 };
 
@@ -119,7 +120,7 @@ export function TorrentDownloadSteps(props: Props) {
         <Switch fallback={<StepLoading currentStep={currentStep()} />}>
           <Match when={currentStep() === 0}>
             <Step1
-              downloadQuery={props.downloadQuery}
+              downloadQueries={props.downloadQueries}
               contentHint={props.content_hint}
               onSelect={(magnet) => {
                 setSelectedMagnetLink(magnet);

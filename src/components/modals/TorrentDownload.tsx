@@ -1,4 +1,5 @@
 import { Show } from "solid-js";
+import type { TorrentQueries } from "@/lib/torrentQuery";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/ui/dialog";
 import type { Schemas } from "../../utils/serverApi";
 import { TorrentDownloadSteps } from "../TorrentDownload";
@@ -6,7 +7,7 @@ import { TorrentDownloadSteps } from "../TorrentDownload";
 type Props = {
   content_type: Schemas["ParentMediaType"];
   onClose: () => void;
-  query: (provider: Schemas["TorrentIndexIdentifier"]) => string;
+  queries: TorrentQueries;
   open: boolean;
 };
 
@@ -27,7 +28,7 @@ export default function DownloadTorrentModal(props: Props) {
             <TorrentDownloadSteps
               content_hint={{ content_type: props.content_type }}
               onClose={props.onClose}
-              downloadQuery={props.query}
+              downloadQueries={props.queries}
             />
           </Show>
         </div>

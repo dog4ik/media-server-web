@@ -128,7 +128,9 @@ export default function Movie() {
                 <DownloadTorrentModal
                   open={downloadModal()}
                   onClose={() => setDownloadModal(false)}
-                  query={(p) => torrentQuery.MOVIE_FORMATTER[p](movie())}
+                  queries={(provider) =>
+                    torrentQuery.titleQueries(provider, movie())
+                  }
                   content_type="movie"
                 />
                 <div class="grid grid-cols-1 items-center gap-2 md:grid-cols-4">
