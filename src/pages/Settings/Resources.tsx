@@ -8,7 +8,6 @@ import { createMemo, Errored, For, Loading, Show } from "solid-js";
 import { errorBoundaryFallback } from "@/components/Error";
 import { DriveCard } from "@/components/Resources/DriveCard";
 import { MediaDirCard } from "@/components/Resources/MediaDirCard";
-import SectionSubTitle from "@/components/Settings/SectionSubTitle";
 import TranscodedVariantsList from "@/components/Settings/TranscodedVariantsList";
 import { chartColor, OTHER_COLOR } from "@/lib/chartColors";
 import {
@@ -25,7 +24,7 @@ export function ResourcesPage() {
   let resources = queryApi.useQuery("get", "/api/resources");
 
   return (
-    <div class="flex max-w-5xl flex-col gap-8 p-5">
+    <div class="flex min-w-0 flex-col gap-8">
       <Errored
         fallback={errorBoundaryFallback("Failed to load resource usage")}
       >
@@ -36,7 +35,7 @@ export function ResourcesPage() {
         </Loading>
       </Errored>
       <section>
-        <SectionSubTitle name="Transcoded variants" />
+        <h2 class="mb-4 text-lg font-semibold">Transcoded variants</h2>
         <TranscodedVariantsList />
       </section>
     </div>
@@ -62,7 +61,7 @@ function ResourcesDashboard(props: { resources: Schemas["Resources"] }) {
     <>
       <section class="space-y-4">
         <Eyebrow icon={<Gauge class="size-4" />} label="overview" />
-        <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
+        <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <StatTile
             label="Resources"
             value={formatSize(props.resources.resources_size)}
@@ -186,7 +185,7 @@ function StatTile(props: {
 function DashboardSkeleton() {
   return (
     <>
-      <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
+      <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <For each={[...Array(4)]}>
           {() => <Skeleton class="h-24 rounded-lg" />}
         </For>

@@ -7,13 +7,16 @@ import Version from "./Version";
 export default function SideBar() {
   let routerState = useRouterState();
 
-  let currentIndex = () => activeRouteIndex(routerState().location.pathname);
+  let currentIndex = () =>
+    activeRouteIndex(
+      (routerState().resolvedLocation ?? routerState().location).pathname,
+    );
 
   return (
     <div class="hover-hide z-10 flex flex-col items-center justify-between rounded-md p-2">
       <nav class="relative my-auto flex flex-col rounded-md sm:justify-center">
         <div
-          class={`bg-sidebar-accent absolute right-0 left-0 z-10 w-full rounded-md transition-all duration-200`}
+          class={`bg-sidebar-accent absolute right-0 left-0 z-10 w-full rounded-md motion-safe:transition-[top] motion-safe:duration-200`}
           style={{
             height: `${100 / NAV_ROUTES.length}%`,
             top: `${(currentIndex() / NAV_ROUTES.length) * 100}%`,

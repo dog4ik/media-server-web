@@ -1,122 +1,104 @@
-import { Errored, Show } from "solid-js";
-import { errorBoundaryFallback } from "@/components/Error";
+import { For, Loading, Match, Show, Switch } from "solid-js";
 import promptConfirm from "@/components/modals/ConfirmationModal";
-import { LanguagePicker } from "@/components/Settings/LanguagePicker";
-import SettingsProvider, {
-  useSettingsContext,
-} from "@/context/SettingsContext";
+import { Setting } from "@/components/Settings/Setting";
+import { useSettingsContext } from "@/context/SettingsContext";
+import { SettingsLayout } from "@/layouts/SettingsLayout";
 import { Button } from "@/ui/button";
-import { queryApi } from "@/utils/queryApi";
-import { SETTINGS } from "@/utils/settingsDescriptors";
-import SectionTitle from "../../components/Settings/SectionTitle";
-import { Setting, SmartSetting } from "../../components/Settings/Setting";
-import { useNotifications } from "../../context/NotificationContext";
-import { server } from "../../utils/serverApi";
+import { Skeleton } from "@/ui/skeleton";
+import { type Panel, type ServerSection, sections } from "./sections";
 
-function GeneralSettings() {
-  let notificator = useNotifications();
-  let { saveStatus, remoteSettings, change, changedSettings } =
-    useSettingsContext();
-
-  async function restoreConfiguration() {
-    let confirmed = await promptConfirm("Do you want to reset configuration?");
-    if (confirmed) {
-      await server
-        .POST("/api/configuration/reset")
-        .then((r) => {
-          if (r.data) notificator("Restored default configuration");
-          if (r.error) notificator("Failed to reset configuration");
-        })
-        .finally(async () => {
-          await queryApi.invalidateQueries("get", "/api/configuration");
-        });
-    }
-  }
-
+function SaveStatus() {
+  const { saveStatus, save, discard, error } = useSettingsContext();
   return (
-    <Show when={remoteSettings.data}>
-      <span
-        class={[
-          "pointer-events-none fixed right-10 bottom-10 text-sm text-white/40 transition-opacity duration-500",
-          { "opacity-0": saveStatus() === "idle" },
-        ]}
-      >
-        {saveStatus() === "pending" ? "Saving..." : "Saved"}
-      </span>
-      <div class="flex flex-col gap-8 p-5">
-        <div>
-          <SectionTitle name="Settings" />
-          <div class="divide-y divide-neutral-500">
-            <SmartSetting setting="show_folders" />
-            <SmartSetting setting="movie_folders" />
-            <Show when={remoteSettings.data?.metadata_language}>
-              {(metadataLanguage) => (
-                <Setting
-                  data={SETTINGS.metadata_language}
-                  remote={metadataLanguage()}
-                >
-                  <LanguagePicker
-                    onChange={(language) =>
-                      language ? change("metadata_language", language) : null
-                    }
-                    value={
-                      changedSettings.metadata_language ??
-                      metadataLanguage().config_value ??
-                      metadataLanguage().default_value
-                    }
-                    placeholder="Select metadata language"
-                  />
-                </Setting>
-              )}
-            </Show>
-            <SmartSetting setting="upnp_enabled" />
-            <SmartSetting setting="upnp_friendly_name" />
-            <SmartSetting setting="hw_accel" />
-            <SmartSetting setting="intro_min_duration" />
-          </div>
-        </div>
-
-        <SectionTitle name="Library scan settings" />
-        <div>
-          <div class="divide-y divide-neutral-500">
-            <SmartSetting setting="use_season_episodes" />
-            <SmartSetting setting="max_show_concurrency" />
-            <SmartSetting setting="max_movie_concurrency" />
-            <SmartSetting setting="max_asset_concurrency" />
-          </div>
-        </div>
-        <SectionTitle name="Advanced settings" />
-        <div>
-          <div class="divide-y divide-neutral-500">
-            <SmartSetting setting="port" />
-            <SmartSetting setting="tmdb_key" />
-            <SmartSetting setting="tvdb_key" />
-            <SmartSetting setting="direct_tpb_connection" />
-            <SmartSetting setting="ffmpeg_path" />
-            <SmartSetting setting="intro_detection_ffmpeg_build" />
-            <SmartSetting setting="ffprobe_path" />
-            <SmartSetting setting="web_ui_path" />
-            <SmartSetting setting="upnp_ttl" />
-            <SmartSetting setting="otel_endpoint" />
-          </div>
-        </div>
-
-        <Button variant={"destructive"} onClick={restoreConfiguration}>
-          Restore default configuration
-        </Button>
-      </div>
-    </Show>
+    <div
+      role="status"
+      class={[
+        "text-muted-foreground flex flex-wrap items-center gap-2 text-sm empty:hidden",
+        {
+          "bg-background fixed top-18 right-4 left-4 z-30 rounded-xl border p-3 shadow-lg sm:left-auto sm:max-w-lg":
+            saveStatus() === "failed",
+        },
+      ]}
+    >
+      <Switch>
+        <Match when={saveStatus() === "pending"}>Saving…</Match>
+        <Match when={saveStatus() === "resetting"}>Resetting…</Match>
+        <Match when={saveStatus() === "saved"}>Saved</Match>
+        <Match when={saveStatus() === "failed"}>
+          <span class="text-destructive">{error()}</span>
+          <Button size="sm" variant="outline" onClick={() => save()}>
+            Retry
+          </Button>
+          <Button size="sm" variant="ghost" onClick={discard}>
+            Discard unsaved edits
+          </Button>
+        </Match>
+      </Switch>
+    </div>
   );
 }
 
-export default function GeneralSettingsPage() {
+function ResetPanel() {
+  const { reset, hasPendingWork } = useSettingsContext();
+  async function confirmReset() {
+    if (
+      await promptConfirm(
+        "Restore all server settings to their defaults? This clears your folder list and provider credentials.",
+      )
+    ) {
+      await reset();
+    }
+  }
   return (
-    <Errored fallback={errorBoundaryFallback("Failed to load settings")}>
-      <div id="settings" class="flex h-full justify-between">
-        <SettingsProvider>
-          <GeneralSettings />
-        </SettingsProvider>
+    <section class="border-destructive/50 flex flex-wrap items-center justify-between gap-4 rounded-xl border p-5">
+      <div class="space-y-1">
+        <h2 class="text-base font-semibold">Reset server configuration</h2>
+        <p class="text-muted-foreground text-sm">
+          Restore defaults across all server settings.
+        </p>
       </div>
-    </Errored>
+      <Button
+        variant="destructive"
+        disabled={hasPendingWork()}
+        onClick={confirmReset}
+      >
+        Restore defaults
+      </Button>
+    </section>
+  );
+}
+
+function SettingsPanel(props: { panel: Panel }) {
+  return (
+    <section class="bg-card/40 overflow-hidden rounded-xl border">
+      <h2 class="bg-card/60 border-b px-4 py-3.5 text-base font-semibold sm:px-5">
+        {props.panel.title}
+      </h2>
+      <div class="divide-y px-4 sm:px-5">
+        <For each={props.panel.fields}>
+          {(key) => <Setting setting={key} />}
+        </For>
+      </div>
+    </section>
+  );
+}
+
+export default function ServerSettingsPage(props: { section: ServerSection }) {
+  const { remoteSettings, saveStatus } = useSettingsContext();
+  return (
+    <SettingsLayout section={props.section} status={<SaveStatus />}>
+      <Loading fallback={<Skeleton class="h-60 rounded-xl" />}>
+        <Show when={remoteSettings.data}>
+          <div inert={saveStatus() === "resetting"} class="space-y-6">
+            <For each={props.section.panels}>
+              {(panel) => <SettingsPanel panel={panel} />}
+            </For>
+            <Show when={props.section === sections.system}>
+              <ResetPanel />
+            </Show>
+          </div>
+        </Show>
+      </Loading>
+    </SettingsLayout>
   );
 }

@@ -102,7 +102,7 @@ function ThemeCard(props: ThemeCardProps) {
   return (
     <button
       type="button"
-      onClick={props.onSelect}
+      onClick={() => props.onSelect()}
       class="group relative rounded border-2 text-left transition-all focus:outline-none"
       style={{
         background: props.theme.vars["--background"],
@@ -361,7 +361,7 @@ export function ColorSettingsPage() {
   const allThemes = createMemo(() => [...PRESET_THEMES, ...customThemes()]);
 
   return (
-    <div class="flex max-w-5xl flex-col gap-8 p-5">
+    <div class="flex min-w-0 flex-col gap-8">
       <div class="space-y-1">
         <div class="text-muted-foreground flex items-center gap-2">
           <Palette class="size-4" />
@@ -398,7 +398,7 @@ export function ColorSettingsPage() {
       </div>
 
       <Show when={tab() === "preset"}>
-        <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+        <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           <For each={allThemes()}>
             {(theme) => (
               <ThemeCard
@@ -440,7 +440,7 @@ export function ColorSettingsPage() {
                   <span class="text-muted-foreground text-xs font-medium tracking-widest uppercase">
                     {group.label}
                   </span>
-                  <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+                  <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                     <For each={group.vars}>
                       {(varKey) => (
                         <div class="border-border bg-card flex items-center gap-2 border px-3 py-2">
@@ -495,7 +495,7 @@ export function ColorSettingsPage() {
             </div>
           </div>
 
-          <div class="border-border flex items-center gap-3 border-t pt-2">
+          <div class="border-border flex flex-wrap items-center gap-3 border-t pt-2">
             <div class="border-border bg-card flex items-center gap-2 border px-3 py-1.5">
               <input
                 type="text"

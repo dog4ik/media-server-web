@@ -1,160 +1,201 @@
+import { useBlocker } from "@tanstack/solid-router";
 import {
   createContext,
   createSignal,
-  createStore,
+  Errored,
   onCleanup,
   type ParentProps,
 } from "solid-js";
+import { errorBoundaryFallback } from "@/components/Error";
 import { useRequiredContext } from "@/lib/context";
+import { sectionAt } from "@/pages/Settings/sections";
 import { queryApi } from "@/utils/queryApi";
 import { type Schemas, server } from "@/utils/serverApi";
+import { SETTINGS, type SettingKey } from "@/utils/settingsDescriptors";
 import { useNotifications } from "./NotificationContext";
 
-export type SettingsObject = {
-  [K in Schemas["ConfigSchema"][number]["key"]]: Extract<
-    Schemas["ConfigSchema"][number],
-    { key: K }
-  >;
+type Field = Schemas["ConfigSchema"][number];
+type Values = {
+  [K in SettingKey]: Extract<Field, { key: K }>["default_value"];
 };
+export type SettingValue = Values[SettingKey];
+type SaveStatus = "idle" | "pending" | "saved" | "failed" | "resetting";
 
-export type SettingsValuesObject = {
-  [K in keyof SettingsObject]: SettingsObject[K]["default_value"] | null;
-};
-
-type SettingsContextType = ReturnType<typeof createSettingsContext>;
-
-export const SettingsContext = createContext<SettingsContextType>();
-
+const SettingsContext =
+  createContext<ReturnType<typeof createSettingsContext>>();
 export const useSettingsContext = () =>
   useRequiredContext(SettingsContext, "SettingsContext");
 
-function cmp(lhs: any, rhs: any) {
-  if (Array.isArray(lhs) && Array.isArray(rhs)) {
-    if (lhs.length !== rhs.length) return false;
-    for (let i = 0; i < lhs.length; ++i) {
-      if (lhs[i] !== rhs[i]) return false;
-    }
-    return true;
+function sameValue(left: unknown, right: unknown) {
+  if (Array.isArray(left) && Array.isArray(right)) {
+    return (
+      left.length === right.length && left.every((item, i) => item === right[i])
+    );
   }
-  return lhs === rhs;
+  return left === right;
 }
 
 function createSettingsContext() {
-  let notificator = useNotifications();
-  let [changedSettings, setChangedSettings] = createStore<
-    Partial<SettingsValuesObject>
-  >({});
-  let [saveStatus, setSaveStatus] = createSignal<"idle" | "pending" | "saved">(
-    "idle",
+  const notify = useNotifications();
+  const [changedSettings, setChangedSettings] = createSignal<Partial<Values>>(
+    {},
   );
-
-  let remoteSettings = queryApi.useQuery(
+  const [saveStatus, setSaveStatus] = createSignal<SaveStatus>("idle");
+  const [error, setError] = createSignal("");
+  const remoteSettings = queryApi.useQuery(
     "get",
     "/api/configuration",
     () => ({}),
     () => ({
+      staleTime: 5000,
+      throwOnError: (_error, query) => !query.state.data,
       select: (data) =>
-        data.reduce((obj, setting) => {
-          // @ts-expect-error
-          obj[setting.key] = setting;
-          return obj;
-        }, {} as SettingsObject),
+        Object.fromEntries(
+          data.map((setting) => [setting.key, setting]),
+        ) as Record<SettingKey, Field>,
     }),
   );
 
-  // Values sent to the server but not yet visible in remoteSettings.data.
-  // Used as the comparison baseline in change() so that toggling during
-  // revalidation doesn't compare against stale cache data.
-  let pendingCommit: Partial<SettingsValuesObject> = {};
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let saving: Promise<boolean> | undefined;
+  onCleanup(() => clearTimeout(timer));
 
-  function effectiveConfigValue(key: keyof SettingsObject) {
-    return key in pendingCommit
-      ? pendingCommit[key as keyof typeof pendingCommit]
-      : remoteSettings.data?.[key].config_value;
+  function hasPendingWork() {
+    return saveStatus() !== "idle" && saveStatus() !== "saved";
   }
 
-  let saveTimer: ReturnType<typeof setTimeout> | undefined;
-  onCleanup(() => clearTimeout(saveTimer));
-
-  async function save() {
-    let snapshot = { ...changedSettings } as Partial<SettingsValuesObject>;
-    if (Object.keys(snapshot).length === 0) return;
-
+  function change<K extends SettingKey>(key: K, value: Values[K]) {
+    const remote = remoteSettings.data?.[key];
+    if (!remote || saveStatus() === "resetting") return;
+    const draft = { ...changedSettings() };
+    // During a write even a change back to the previous value has to be sent.
+    if (
+      !saving &&
+      sameValue(value, remote.config_value ?? remote.default_value)
+    ) {
+      delete draft[key];
+    } else {
+      draft[key] = value;
+    }
+    setChangedSettings(draft);
+    clearTimeout(timer);
+    if (!Object.keys(draft).length) {
+      setSaveStatus("idle");
+      return;
+    }
     setSaveStatus("pending");
-    let r = await server.PATCH("/api/configuration", { body: snapshot });
+    if (!saving) timer = setTimeout(save, 600);
+  }
 
-    if (r.data?.require_restart) {
-      notificator("Restart is required for some settings to apply");
-    }
-    if (r.error) {
-      notificator("Failed to update server configuration");
-    } else {
-      // Server accepted the values - track them so change() compares correctly
-      // while the query is still revalidating.
-      Object.assign(pendingCommit, snapshot);
-    }
-
-    await queryApi.invalidateQueries("get", "/api/configuration");
-
-    // Fresh data is in — clear pending tracking for this batch.
-    for (const key of Object.keys(snapshot)) {
-      delete pendingCommit[key as keyof typeof pendingCommit];
-    }
-    // Only clear changedSettings entries that haven't been modified since the
-    // snapshot was taken. If the user changed a key again during the save,
-    // its current value will differ from the snapshot and we leave it alone
-    // so the next debounced save picks it up.
-    setChangedSettings((s) => {
-      for (const [key, snapshotValue] of Object.entries(snapshot)) {
-        let k = key as keyof typeof s;
-        if (cmp(s[k], snapshotValue)) {
-          delete s[k];
+  async function commit() {
+    setSaveStatus("pending");
+    try {
+      let batch = changedSettings();
+      while (Object.keys(batch).length) {
+        const result = await server.PATCH("/api/configuration", {
+          body: batch,
+        });
+        if (!result.data) throw new Error("Configuration update failed");
+        if (result.data.require_restart)
+          notify("Restart the server to apply these changes");
+        await queryApi.invalidateQueries(
+          "get",
+          "/api/configuration",
+          undefined,
+          {},
+          { throwOnError: true },
+        );
+        const rejected = new Set(result.data.errors.map((issue) => issue.key));
+        const remaining = { ...changedSettings() };
+        for (const key of Object.keys(batch) as SettingKey[]) {
+          if (!rejected.has(key) && sameValue(batch[key], remaining[key]))
+            delete remaining[key];
         }
+        setChangedSettings(remaining);
+        if (rejected.size) {
+          const labels = [...rejected].map(
+            (key) => SETTINGS[key as SettingKey]?.label ?? key,
+          );
+          setError(`Could not save ${labels.join(", ")}`);
+          setSaveStatus("failed");
+          return false;
+        }
+        batch = remaining;
       }
-    });
-
-    setSaveStatus("saved");
-    setTimeout(() => setSaveStatus("idle"), 2000);
-  }
-
-  function change<T extends keyof typeof changedSettings>(
-    key: T,
-    value: (typeof changedSettings)[T],
-  ) {
-    let configValue = effectiveConfigValue(key);
-    let defaultValue = remoteSettings.data?.[key].default_value;
-
-    if (value === null && configValue !== null) {
-      setChangedSettings((draft) => {
-        draft[key] = null;
-      });
-    } else if (cmp(configValue, value)) {
-      setChangedSettings((s) => {
-        delete s[key];
-      });
-    } else if (configValue === null && cmp(defaultValue, value)) {
-      setChangedSettings((s) => {
-        delete s[key];
-      });
-    } else {
-      setChangedSettings((draft) => {
-        draft[key] = value;
-      });
+      setSaveStatus("saved");
+      timer = setTimeout(() => setSaveStatus("idle"), 2000);
+      return true;
+    } catch {
+      setError("Could not save server settings");
+      setSaveStatus("failed");
+      return false;
+    } finally {
+      saving = undefined;
     }
-
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(save, 600);
   }
+
+  function save() {
+    clearTimeout(timer);
+    if (saving) return saving;
+    if (!Object.keys(changedSettings()).length) return Promise.resolve(true);
+    saving = commit();
+    return saving;
+  }
+
+  function discard() {
+    if (saving) return;
+    clearTimeout(timer);
+    setChangedSettings({});
+    setSaveStatus("idle");
+  }
+
+  async function reset() {
+    if (hasPendingWork()) return;
+    clearTimeout(timer);
+    setSaveStatus("resetting");
+    try {
+      const result = await server.POST("/api/configuration/reset");
+      if (!result.response.ok) throw new Error("Reset failed");
+      await queryApi.invalidateQueries("get", "/api/configuration");
+      notify("Restored default configuration");
+    } catch {
+      notify("Failed to reset configuration");
+    } finally {
+      setSaveStatus("idle");
+    }
+  }
+
+  useBlocker({
+    enableBeforeUnload: hasPendingWork,
+    shouldBlockFn: async ({ next }) => {
+      const section = sectionAt(next.pathname);
+      if (section && "panels" in section) return false;
+      if (saveStatus() === "resetting" || saveStatus() === "failed")
+        return true;
+      return !(await save());
+    },
+  });
 
   return {
     saveStatus,
+    hasPendingWork,
+    error,
+    save,
+    discard,
+    reset,
     change,
     changedSettings,
     remoteSettings,
-  } as const;
+  };
 }
 
 export default function SettingsProvider(props: ParentProps) {
-  let context = createSettingsContext();
-  return <SettingsContext value={context}>{props.children}</SettingsContext>;
+  const context = createSettingsContext();
+  return (
+    <SettingsContext value={context}>
+      <Errored fallback={errorBoundaryFallback("Failed to load settings")}>
+        {props.children}
+      </Errored>
+    </SettingsContext>
+  );
 }

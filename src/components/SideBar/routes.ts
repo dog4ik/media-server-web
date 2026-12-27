@@ -8,6 +8,7 @@ import Settings from "@lucide/solid/icons/settings";
 import Tv from "@lucide/solid/icons/tv";
 import { linkOptions } from "@tanstack/solid-router";
 import type { Component } from "solid-js";
+import { sections } from "@/pages/Settings/sections";
 
 export type NavRoute = {
   to: string;
@@ -26,9 +27,14 @@ export const NAV_ROUTES: NavRoute[] = [
   { ...linkOptions({ to: "/shows" }), label: "Shows", icon: Tv },
   { ...linkOptions({ to: "/movies" }), label: "Movies", icon: Film },
   { ...linkOptions({ to: "/lists" }), label: "Lists", icon: ListVideo },
-  { ...linkOptions({ to: "/settings" }), label: "Settings", icon: Settings },
   { ...linkOptions({ to: "/history" }), label: "History", icon: History },
 ];
+
+export const settingsLink = {
+  ...linkOptions({ to: sections.library.path }),
+  label: "Settings",
+  icon: Settings,
+};
 
 export function activeRouteIndex(pathname: string): number {
   return Math.max(

@@ -1,5 +1,9 @@
+import { Link } from "@tanstack/solid-router";
+import { buttonVariants } from "@/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/tooltip";
 import { AppBreadcrumbs } from "../Breadcrumbs";
 import SearchBar from "../SearchBar";
+import { settingsLink } from "../SideBar/routes";
 import MobileNav from "./MobileNav";
 import ScanButton from "./ScanButton";
 
@@ -24,8 +28,24 @@ export default function NavBar(props: { scrollProgress?: number }) {
         <div class="flex min-w-0 flex-1 justify-center">
           <SearchBar />
         </div>
-        <div class="flex justify-end md:flex-1">
+        <div class="flex items-center justify-end gap-2 md:flex-1">
           <ScanButton />
+          <Tooltip placement="bottom">
+            <TooltipTrigger
+              as={Link}
+              to={settingsLink.to}
+              aria-label={settingsLink.label}
+              class={buttonVariants({
+                variant: "ghost",
+                size: "icon",
+                class:
+                  "hidden md:inline-flex [&.active]:bg-accent [&.active]:text-accent-foreground",
+              })}
+            >
+              <settingsLink.icon class="size-5" />
+            </TooltipTrigger>
+            <TooltipContent>{settingsLink.label}</TooltipContent>
+          </Tooltip>
         </div>
       </nav>
     </header>

@@ -24,6 +24,7 @@ import {
   ShowTitleCrumb,
 } from "./components/Breadcrumbs";
 import { DEFAULT_FILTER_STATE } from "./components/ContentFilterBar";
+import SettingsProvider from "./context/SettingsContext";
 import Layout from "./Layout";
 import PageLayout from "./layouts/PageLayout";
 import { SettingsLayout } from "./layouts/SettingsLayout";
@@ -36,9 +37,14 @@ import Lists from "./pages/Lists";
 import Movie from "./pages/Movie";
 import Movies from "./pages/Movies";
 import SearchPage from "./pages/Search";
-import GeneralSettingsPage from "./pages/Settings";
+import ServerSettingsPage from "./pages/Settings";
 import History from "./pages/Settings/History";
 import { ResourcesPage } from "./pages/Settings/Resources";
+import {
+  type Section,
+  type ServerSection,
+  sections,
+} from "./pages/Settings/sections";
 import ShowPage from "./pages/Show";
 import Shows from "./pages/Shows";
 import TestPage from "./pages/TestPage";
@@ -512,37 +518,65 @@ const settingsRoute = createRoute({
   getParentRoute: () => pageRoute,
   id: "settings",
   component: () => (
-    <SettingsLayout>
+    <SettingsProvider>
       <Outlet />
-    </SettingsLayout>
+    </SettingsProvider>
   ),
+  // Resolve the initial fields before the router scrolls to a directory anchor.
+  // Sibling sections share the active configuration query.
+  shouldReload: false,
+  loader: async () => {
+    const options = queryApi.queryOptions(
+      "get",
+      "/api/configuration",
+      () => ({}),
+    );
+    await queryClient.query(options()).catch(noop);
+  },
 });
 
-const serverSettingsRoute = createRoute({
-  getParentRoute: () => settingsRoute,
-  path: "/settings",
-  component: GeneralSettingsPage,
-  loader: () => {
-    prefetch(queryApi.queryOptions("get", "/api/configuration")());
-  },
-  head: () => metaHead("Settings", "Configure your media server."),
-});
+function settingsOptions<T extends Section>(section: T) {
+  return {
+    path: section.path as T["path"],
+    beforeLoad: () => ({
+      crumbs: [
+        { label: "Settings", link: { to: sections.library.path } },
+        { label: section.label, link: { to: section.path } },
+      ],
+    }),
+    head: () => metaHead(section.label, section.description),
+  };
+}
+
+function serverSettingsRoute<T extends ServerSection>(section: T) {
+  return createRoute({
+    getParentRoute: () => settingsRoute,
+    ...settingsOptions(section),
+    component: () => <ServerSettingsPage section={section} />,
+  });
+}
 
 const resourcesSettingsRoute = createRoute({
-  getParentRoute: () => settingsRoute,
-  path: "settings/resources",
-  component: ResourcesPage,
+  getParentRoute: () => pageRoute,
+  ...settingsOptions(sections.resources),
+  component: () => (
+    <SettingsLayout section={sections.resources}>
+      <ResourcesPage />
+    </SettingsLayout>
+  ),
   loader: () => {
     prefetch(queryApi.queryOptions("get", "/api/resources")());
   },
-  head: () => metaHead("Resources", "Resource usage."),
 });
 
-const clientSettingsRoute = createRoute({
-  getParentRoute: () => settingsRoute,
-  path: "settings/client",
-  component: ColorSettingsPage,
-  head: () => metaHead("Appearance", "Customize the interface."),
+const appearanceSettingsRoute = createRoute({
+  getParentRoute: () => pageRoute,
+  ...settingsOptions(sections.appearance),
+  component: () => (
+    <SettingsLayout section={sections.appearance}>
+      <ColorSettingsPage />
+    </SettingsLayout>
+  ),
 });
 
 const searchRoute = createRoute({
@@ -679,10 +713,14 @@ export const routeTree = rootRoute.addChildren([
     testRoute,
 
     settingsRoute.addChildren([
-      serverSettingsRoute,
-      clientSettingsRoute,
-      resourcesSettingsRoute,
+      serverSettingsRoute(sections.library),
+      serverSettingsRoute(sections.metadata),
+      serverSettingsRoute(sections.processing),
+      serverSettingsRoute(sections.network),
+      serverSettingsRoute(sections.system),
     ]),
+    appearanceSettingsRoute,
+    resourcesSettingsRoute,
   ]),
 
   watchRoute.addChildren([watchMovie, watchShow]),

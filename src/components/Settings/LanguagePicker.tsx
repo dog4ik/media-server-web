@@ -12,6 +12,7 @@ type Props = {
   onChange: (language: Schemas["Language"] | undefined) => void;
   value?: Schemas["Language"];
   placeholder?: string;
+  label?: string;
 };
 
 export const LANGUAGE_LIST: Schemas["Language"][] = [
@@ -35,8 +36,11 @@ export function LanguagePicker(props: Props) {
         <SelectItem item={p.item}>{capitalize(p.item.rawValue)}</SelectItem>
       )}
     >
-      <SelectTrigger class="max-w-sm">
-        <SelectValue class="text-white">
+      <SelectTrigger
+        aria-label={props.label}
+        class="bg-background min-w-36 max-w-sm"
+      >
+        <SelectValue class="text-foreground">
           {props.value ? capitalize(props.value) : undefined}
         </SelectValue>
       </SelectTrigger>

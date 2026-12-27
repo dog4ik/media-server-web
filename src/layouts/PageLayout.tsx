@@ -1,14 +1,21 @@
 import { useRouter } from "@tanstack/solid-router";
 import {
+  createEffect,
   createMemo,
   createSignal,
   Errored,
   onSettled,
   type ParentProps,
+  Show,
 } from "solid-js";
 import { ErrorComponent } from "../components/Error";
 import NavBar from "../components/NavBar";
 import SideBar from "../components/SideBar";
+import {
+  SettingsNav,
+  useSettingsNavigation,
+} from "../components/SideBar/SettingsNav";
+import Version from "../components/SideBar/Version";
 import { useBackdropContext } from "../context/BackdropContext";
 
 const NAVBAR_SCROLL_RANGE = 300;
@@ -16,6 +23,26 @@ const NAVBAR_SCROLL_RANGE = 300;
 export default function PageLayout(props: ParentProps) {
   let [scrollProgress, setScrollProgress] = createSignal(0);
   let router = useRouter();
+  const navigation = useSettingsNavigation();
+  const inSettings = createMemo(() => !!navigation().section);
+  let sidebar!: HTMLElement;
+  createEffect(
+    inSettings,
+    (settings) => {
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      let offset = -6;
+      if (settings) offset = 6;
+      const animation = sidebar.animate(
+        [
+          { opacity: 0, transform: `translateX(${offset}px)` },
+          { opacity: 1, transform: "translateX(0)" },
+        ],
+        { duration: 150, easing: "ease-out" },
+      );
+      return () => animation.cancel();
+    },
+    { defer: true },
+  );
 
   let updateProgress = () =>
     setScrollProgress(Math.min(window.scrollY / NAVBAR_SCROLL_RANGE, 1));
@@ -32,13 +59,34 @@ export default function PageLayout(props: ParentProps) {
   return (
     <div class="min-h-dvh">
       <BackdropFilling />
-      <aside class="fixed inset-0 hidden w-18 items-center md:flex">
-        <SideBar />
+      <aside
+        ref={(el) => {
+          sidebar = el;
+        }}
+        class={[
+          "fixed bottom-0 left-0 hidden md:flex",
+          {
+            "top-0 w-18 items-center": !inSettings(),
+            "top-navbar border-sidebar-border w-55 flex-col justify-between overflow-y-auto border-r":
+              inSettings(),
+          },
+        ]}
+      >
+        <Show when={navigation().section} fallback={<SideBar />}>
+          {(section) => (
+            <>
+              <SettingsNav section={section()} back={navigation().back} />
+              <div class="flex flex-col gap-1 px-6 py-5">
+                <Version />
+              </div>
+            </>
+          )}
+        </Show>
       </aside>
       <div class="sticky top-0 z-30">
         <NavBar scrollProgress={scrollProgress()} />
       </div>
-      <div class="md:pl-32">
+      <div class={{ "md:pl-32": !inSettings(), "md:pl-55": inSettings() }}>
         <main class="mx-4 my-3 flex flex-col sm:mx-5">
           <Errored
             fallback={(err, reset) => <PageError err={err()} reset={reset} />}
