@@ -42,7 +42,9 @@ export default function promptConfirm(
       >
         <AlertDialogContent>
           <AlertDialogHeader class="text-2xl">Confirm action</AlertDialogHeader>
-          <AlertDialogDescription>{prompt}</AlertDialogDescription>
+          <AlertDialogDescription class="max-h-[50dvh] overflow-y-auto wrap-anywhere">
+            {prompt}
+          </AlertDialogDescription>
           <form
             onReset={(e) => {
               e.preventDefault();

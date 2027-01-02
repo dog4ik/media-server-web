@@ -15,6 +15,7 @@ import {
   Show,
 } from "solid-js";
 import { useNotificationsContext } from "@/context/NotificationContext";
+import { useDeleteVideo } from "@/lib/deletion";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/ui/card";
@@ -420,17 +421,30 @@ type ListItemProps = {
 };
 
 function ListItem(props: ListItemProps) {
+  const deleteVideo = useDeleteVideo();
+
+  async function confirmDeleteVideo() {
+    if (deleteVideo.isPending) return;
+    const { id, path } = props.video.details;
+    const confirmed = await promptConfirm(
+      `Permanently delete “${path}” from disk? This cannot be undone.`,
+    );
+    if (confirmed) {
+      deleteVideo.mutate({ params: { path: { id } } });
+    }
+  }
+
   return (
     <Card class="overflow-hidden">
       <CardHeader class="pb-3">
-        <div class="flex items-start justify-between">
-          <div class="flex flex-1 items-start gap-3">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="flex min-w-0 flex-1 basis-64 items-start gap-3">
             <RadioButton
               checked={props.selectedVideo.video_id === props.video.details.id}
               onClick={() => props.onSelect(undefined)}
             />
             <div class="min-w-0 flex-1 space-y-1">
-              <CardTitle class="text-sm leading-tight">
+              <CardTitle class="wrap-anywhere text-sm leading-tight">
                 {props.video.details.path}
               </CardTitle>
               <div class="text-muted-foreground flex flex-wrap gap-2 text-sm">
@@ -470,6 +484,17 @@ function ListItem(props: ListItemProps) {
           </div>
           <div class="flex shrink-0 items-center gap-2">
             <VideoInformationSlider video={props.video} />
+            <Button
+              variant="outline"
+              class="text-destructive hover:text-destructive"
+              disabled={deleteVideo.isPending}
+              onClick={confirmDeleteVideo}
+            >
+              <Trash2 class="h-4 w-4" />
+              <Show when={deleteVideo.isPending} fallback="Delete">
+                Deleting
+              </Show>
+            </Button>
           </div>
         </div>
       </CardHeader>
